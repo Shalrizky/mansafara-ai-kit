@@ -7,14 +7,15 @@ Mansafara is **not** a new AI agent. It does not replace OpenCode, Codex, RTK, C
 ## What It Does
 
 - Detects project shape with `mansafara audit`.
-- Previews generated AI setup with `--dry-run` and `--dry`.
+- Opens an interactive `init` wizard for real setup.
+- Can preview generated AI setup with `--dry-run` and `--dry`.
 - Generates safe project-local setup for explicit write paths.
 - Tracks managed project files in `ai-stack.lock.json`.
-- Keeps risky integrations disabled unless a later phase explicitly supports them.
+- Keeps risky integrations disabled until they are intentionally supported.
 
 ## Install Or Run Locally
 
-First decide whether you are using Mansafara as a package user or developing Mansafara itself. See [Install And First Choice](/user/install-and-first-choice) for the full decision tree.
+First decide whether you are using Mansafara as a package user or developing Mansafara itself. See [Install And First Choice](/user/install-and-first-choice) and [Install Routes](/user/install-routes) for the full decision tree.
 
 During package development, use:
 
@@ -38,11 +39,13 @@ End users should not have to use `pnpm` specifically. Once published, users can 
 
 Mansafara is native-first and safe by default:
 
+- `init` can open a real setup wizard and write project-local files.
+- `init --scope global --yes` can write user-level OpenCode/Codex config.
 - `audit --apply` previews generated actions only.
 - `init --new --dry-run` writes nothing.
 - `init --new --yes` writes only project-local managed files.
-- Global pack setup remains preview-only.
-- Hooks, plugins, MCP config, native installers, native init, network downloads, and app scaffolding are not enabled.
+- Global pack setup uses upstream tool installers only when the user explicitly asks with `add --scope global`.
+- Hooks, MCP config, native init, and app scaffolding are not enabled by `init`.
 
 ## Common First Commands
 
@@ -50,18 +53,20 @@ For package users after the binary is available:
 
 ```bash
 mansafara doctor
+mansafara init
+mansafara init --scope global --target both --yes
+mansafara init --new --target both --yes
 mansafara audit
-mansafara init --new --dry-run --preset recommended
 ```
 
 For developers working in this repository:
 
 ```bash
 pnpm dev doctor
-pnpm dev init --dry-run
+pnpm dev init
 pnpm dev audit
 pnpm dev audit --apply
 pnpm dev init --new --dry-run --preset minimal
 ```
 
-Use `--dry-run` first when a command supports it. `--dry` is supported for docs and sync preview commands.
+Use `--dry-run` when you want to inspect the exact file plan before writing. `--dry` is supported for docs and sync preview commands.

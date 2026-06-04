@@ -109,7 +109,7 @@ export async function readProjectConfig(rootDir: string): Promise<AiStackConfig>
   if (!exists) {
     // Auto-detect target from existing project files
     const config = createDefaultConfig();
-    const hasOpenCode = await fs.pathExists(resolveInsideRoot(rootDir, "opencode.jsonc"))
+    const hasOpenCode = await fs.pathExists(resolveInsideRoot(rootDir, ".opencode/opencode.json"))
       || await fs.pathExists(resolveInsideRoot(rootDir, ".opencode"));
     const hasCodex = await fs.pathExists(resolveInsideRoot(rootDir, ".codex"));
 

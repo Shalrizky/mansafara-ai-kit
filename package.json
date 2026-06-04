@@ -32,6 +32,7 @@
   "devDependencies": {
     "@types/fs-extra": "latest",
     "@types/node": "latest",
+    "find-up": "^8.0.0",
     "tsdown": "latest",
     "tsx": "latest",
     "typescript": "latest",

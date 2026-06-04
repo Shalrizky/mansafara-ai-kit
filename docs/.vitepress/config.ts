@@ -22,6 +22,7 @@ export default defineConfig({
           items: [
             { text: "Getting Started", link: "/user/getting-started" },
             { text: "Install And First Choice", link: "/user/install-and-first-choice" },
+            { text: "Install Routes", link: "/user/install-routes" },
             { text: "Flags Reference", link: "/user/flags" },
             { text: "New Project", link: "/user/new-project" },
             { text: "Existing Project", link: "/user/existing-project" },

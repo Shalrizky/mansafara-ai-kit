@@ -1,6 +1,6 @@
 # Codex Guide
 
-Mansafara can preview and generate conservative Codex project setup.
+Mansafara can generate conservative Codex project setup in the current repository.
 
 Mansafara does not replace Codex. For upstream Codex behavior, use the official OpenAI/OpenAI-maintained docs:
 
@@ -9,11 +9,11 @@ Mansafara does not replace Codex. For upstream Codex behavior, use the official 
 - [AGENTS.md behavior](https://github.com/openai/codex/blob/main/docs/agents_md.md)
 - [OpenAI Codex help center](https://help.openai.com/en/articles/11096431)
 
-## Preview Codex
+## Real Setup
 
 ```bash
-mansafara init --dry-run --target codex
-mansafara target add codex --dry-run
+mansafara init --new --target codex --yes
+mansafara target add codex
 ```
 
 Expected Codex files include:
@@ -27,20 +27,41 @@ Expected Codex files include:
 
 Codex hooks and plugins are disabled by default. The generated default rules ask before native tools, hooks, plugins, MCP config, or network downloads.
 
+## Global Codex Setup
+
+```bash
+mansafara init --scope global --target codex --yes
+```
+
+This writes:
+
+```txt
+~/.codex/config.toml
+~/.codex/rules/default.rules
+```
+
+It does not create `.codex/` in the current project. Use this when you want conservative Codex defaults available across projects.
+
+## Optional Preview
+
+```bash
+mansafara init --dry-run --target codex
+mansafara target add codex --dry-run
+```
+
 ## Add Codex Setup With Mansafara
 
 For a new project:
 
 ```bash
-mansafara init --new --dry-run --target codex
-mansafara init --new --yes --target codex
+mansafara init --new --target codex --yes
 ```
 
 For an existing project:
 
 ```bash
-mansafara target add codex --dry-run
-mansafara add understand-anything --scope project --dry-run
+mansafara target add codex
+mansafara add understand-anything --scope project
 ```
 
 ## Codex Plugins

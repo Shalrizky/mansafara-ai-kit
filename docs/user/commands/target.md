@@ -3,11 +3,11 @@
 Use `target` to add or remove OpenCode/Codex target setup.
 
 ```bash
-mansafara target add opencode --dry-run
-mansafara target add codex --dry-run
-mansafara target add both --dry-run
-mansafara target remove opencode --dry-run
-mansafara target remove codex --dry-run
+mansafara target add opencode
+mansafara target add codex
+mansafara target add both
+mansafara target remove opencode
+mansafara target remove codex
 ```
 
 ## Flags
@@ -18,4 +18,17 @@ mansafara target remove codex --dry-run
 
 ## Writes
 
-Target add can write project-local generated files when run without dry-run. Target remove updates config/lockfile metadata and does not delete user-owned target files.
+`target add` writes project-local generated files such as:
+
+- `AGENTS.md`
+- `ai-stack.config.json`
+- `ai-stack.lock.json`
+- `.agents/skills/code-review/SKILL.md`
+- `.agents/skills/update-docs/SKILL.md`
+- `.opencode/opencode.json`
+- `.opencode/*`
+- `.codex/*`
+
+`target remove` updates config and lockfile metadata and does not delete user-owned target files.
+
+Use `--dry-run` only when you want to preview the exact changes first.

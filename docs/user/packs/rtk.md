@@ -22,9 +22,19 @@ These commands detect and describe native setup. They do not install RTK or run 
 ## Project Fallback Skill
 
 ```bash
-mansafara add rtk --scope project --dry-run
+mansafara add rtk --scope project
 ```
 
-This previews `.agents/skills/rtk-token-optimizer/SKILL.md`.
+This tries the configured upstream RTK install route. If install succeeds, Mansafara writes `.agents/skills/rtk-token-optimizer/SKILL.md` when needed. If install fails, Mansafara aborts without registering the pack.
+
+## Native Install Route
+
+RTK's official repository documents a native install path for macOS Homebrew users:
+
+```bash
+brew install rtk
+```
+
+It also documents Linux/macOS quick install, Cargo install, and release binaries.
 
 Mansafara does not reimplement RTK rewrite logic.

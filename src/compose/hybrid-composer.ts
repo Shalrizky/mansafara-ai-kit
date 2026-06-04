@@ -98,7 +98,7 @@ function dedupeActions(actions: WriteAction[]): WriteAction[] {
 }
 
 function inferPackForAction(path: string): string {
-  if (path.startsWith(".opencode/") || path === "opencode.jsonc") {
+  if (path.startsWith(".opencode/")) {
     return "target-opencode";
   }
 

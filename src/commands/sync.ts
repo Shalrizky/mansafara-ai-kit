@@ -82,7 +82,7 @@ export function registerSyncCommand(program: Command): void {
 }
 
 function inferPackForAction(path: string): string {
-  if (path.startsWith(".opencode/") || path === "opencode.jsonc") return "target-opencode";
+  if (path.startsWith(".opencode/")) return "target-opencode";
   if (path.startsWith(".codex/")) return "target-codex";
   if (path.startsWith(".agents/skills/")) {
     const [, , skillName] = path.split("/");

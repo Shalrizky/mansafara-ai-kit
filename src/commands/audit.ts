@@ -62,6 +62,7 @@ export function registerAuditCommand(program: Command): void {
 
       logger.info("Recommendations:");
       for (const recommendation of plan.recommendation.recommendations) {
+        if (recommendation.kind === "skip") continue;
         logger.list(`${recommendation.kind.padEnd(7)} ${recommendation.id} - ${recommendation.reason}`);
       }
 

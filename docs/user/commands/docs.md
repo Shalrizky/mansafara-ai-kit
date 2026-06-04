@@ -18,4 +18,4 @@ mansafara docs check --dry
 
 ## Writes
 
-Docs commands are preview-only in Phase 10. They do not rewrite documentation automatically.
+Docs commands are report-only right now. They do not rewrite documentation automatically.

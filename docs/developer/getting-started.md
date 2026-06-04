@@ -58,4 +58,4 @@ pnpm dev docs check --dry
 - Use plan-builder functions for command tests.
 - Keep dry-run commands write-free.
 - Send all project-local writes through `writeActions`.
-- Do not add hooks, plugins, MCP config writes, native installers, global writes, app scaffolding, or network downloads without a dedicated phase and tests.
+- Do not add hooks, plugins, MCP config writes, native installers, global writes, app scaffolding, or network downloads without dedicated design and tests.

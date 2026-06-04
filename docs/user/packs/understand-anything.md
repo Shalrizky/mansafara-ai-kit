@@ -3,6 +3,12 @@
 Understand Anything is a safe audit/project-understanding pack.
 
 ```bash
+mansafara add understand-anything --as audit --scope project
+```
+
+Optional preview:
+
+```bash
 mansafara add understand-anything --as audit --scope project --dry-run
 ```
 
@@ -17,7 +23,7 @@ mansafara add understand-anything --as audit --scope project --dry-run
 The `recommended` and `full` new-project presets include Understand Anything.
 
 ```bash
-mansafara init --new --dry-run --preset recommended
+mansafara init --new --target both --yes --preset recommended
 ```
 
 Understand Anything does not enable hooks, plugins, installers, MCP config, or network behavior.

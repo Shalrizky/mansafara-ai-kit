@@ -27,7 +27,7 @@ describe("OpenCode adapter", () => {
     const actions = createOpenCodeActions(options);
     const paths = actions.map((action) => action.path);
 
-    expect(paths).toContain("opencode.jsonc");
+    expect(paths).toContain(".opencode/opencode.json");
     expect(paths.filter((path) => path.startsWith(".opencode/agents/"))).toHaveLength(4);
     expect(paths.filter((path) => path.startsWith(".opencode/commands/"))).toHaveLength(6);
     expect(paths).toContain(".opencode/commands/update-docs.md");

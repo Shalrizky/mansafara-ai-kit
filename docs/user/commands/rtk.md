@@ -19,11 +19,13 @@ mansafara rtk disable --target opencode --global
 ## Project Skill Alternative
 
 ```bash
-mansafara add rtk --scope project --dry-run
+mansafara add rtk --scope project
 ```
 
-This previews `.agents/skills/rtk-token-optimizer/SKILL.md`.
+This writes `.agents/skills/rtk-token-optimizer/SKILL.md` into the current project.
 
 ## Writes
 
-RTK commands do not install RTK, run RTK init, or enable auto-rewrite unless native support is detected and a later phase explicitly supports it.
+`mansafara rtk ...` commands report or plan native setup. `mansafara add rtk --scope project` is the command that attempts the configured upstream install route.
+
+On macOS, the configured upstream install route is `brew install rtk`.

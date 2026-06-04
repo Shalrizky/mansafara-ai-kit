@@ -30,7 +30,7 @@ mansafara docs update --dry
 mansafara docs check --dry
 ```
 
-These commands are preview-only in Phase 10. They do not rewrite documentation automatically.
+These commands are report-only right now. They do not rewrite documentation automatically.
 
 ## Required Before Finishing Docs Work
 

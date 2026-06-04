@@ -1,4 +1,5 @@
 import { packRegistry, type PackName, type RegistryPackDefinition } from "../packs/index.js";
+import type { PackDefinition } from "../packs/types.js";
 import { rtkFallbackInstruction } from "../packs/rtk.js";
 import type { WriteAction } from "./writer.js";
 
@@ -16,7 +17,7 @@ export function isPackName(name: string): name is PackName {
   return Object.hasOwn(packRegistry, name);
 }
 
-export function createPackSkillActions(pack: RegistryPackDefinition): WriteAction[] {
+export function createPackSkillActions(pack: Pick<PackDefinition, "name" | "type" | "capabilities" | "installInstructions">): WriteAction[] {
   if (pack.name === "rtk") {
     return [
       {
@@ -33,6 +34,16 @@ export function createPackSkillActions(pack: RegistryPackDefinition): WriteActio
         path: ".agents/skills/caveman/SKILL.md",
         content: createSkillContent("Caveman", "Use Caveman as a source-first response style skill. Do not rewrite Caveman logic."),
         description: "Caveman passive skill"
+      }
+    ];
+  }
+
+  if (pack.installInstructions?.skillContent) {
+    return [
+      {
+        path: `.agents/skills/${pack.name}/SKILL.md`,
+        content: pack.installInstructions.skillContent,
+        description: `${pack.name} skill`
       }
     ];
   }

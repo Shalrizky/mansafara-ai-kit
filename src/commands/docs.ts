@@ -33,6 +33,7 @@ export async function createDocsCheckPlan(cwd: string): Promise<DocsCheckPlan> {
     "docs/index.md",
     "docs/user/getting-started.md",
     "docs/user/install-and-first-choice.md",
+    "docs/user/install-routes.md",
     "docs/user/flags.md",
     "docs/user/commands.md",
     "docs/user/commands/doctor.md",
@@ -113,6 +114,8 @@ export function registerDocsCommand(program: Command): void {
   docs
     .command("check")
     .description("Check documentation coverage.")
+    .option("--dry-run", "Alias for default behavior (report only).")
+    .option("--dry", "Alias for --dry-run.")
     .action(async () => {
       const cwd = process.cwd();
       const plan = await createDocsCheckPlan(cwd);

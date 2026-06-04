@@ -3,9 +3,9 @@
 Use `switch` to change the active target.
 
 ```bash
-mansafara switch opencode --dry-run
-mansafara switch codex --dry-run
-mansafara switch both --dry-run
+mansafara switch opencode
+mansafara switch codex
+mansafara switch both
 ```
 
 ## Flags
@@ -17,3 +17,5 @@ mansafara switch both --dry-run
 ## Writes
 
 Switch changes config only. It does not generate or remove OpenCode/Codex files.
+
+Use `--dry-run` only when you want to preview the config change first.

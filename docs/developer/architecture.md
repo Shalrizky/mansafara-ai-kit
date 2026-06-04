@@ -41,7 +41,7 @@ Most commands expose a plan builder for tests. The CLI action should be a thin w
 Adapters generate target-specific write actions:
 
 - Shared adapter: `AGENTS.md` managed content and shared skills.
-- OpenCode adapter: `opencode.jsonc`, agents, and commands.
+- OpenCode adapter: `.opencode/opencode.json`, agents, and commands.
 - Codex adapter: `.codex/config.toml`, agents, and conservative rules.
 
 Adapters do not enable hooks, plugins, installers, MCP config, or network actions.

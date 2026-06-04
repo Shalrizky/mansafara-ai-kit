@@ -1,9 +1,10 @@
 import fs from "fs-extra";
 import { resolve } from "node:path";
 import { upsertManagedBlock } from "./managed-block.js";
-import { executePackInstall } from "./source-fetcher.js";
+import { createPackSkillActions } from "./registry.js";
 import type { WriteAction } from "./writer.js";
-import type { PackDefinition } from "../packs/types.js";
+import { executePackInstall } from "./source-fetcher.js";
+import type { PackDefinition, TargetInstallStep } from "../packs/types.js";
 import type { ActiveTarget } from "./config.js";
 
 export type PackInstallContext = {
@@ -11,18 +12,74 @@ export type PackInstallContext = {
   scope: "global" | "project";
   cwd: string;
   dryRun?: boolean | undefined;
+  allowTargetWrites?: {
+    opencode: boolean;
+    codex: boolean;
+  };
+  writeBundledSkillFallback?: boolean;
 };
+
+export type TargetWritePolicy = {
+  opencode: boolean;
+  codex: boolean;
+};
+
+export async function runPackSourceInstalls(
+  cwd: string,
+  packs: PackDefinition[],
+  targetWritePolicy: TargetWritePolicy,
+  scope: "global" | "project" = "project"
+): Promise<boolean> {
+  const target = policyToActiveTarget(targetWritePolicy);
+
+  for (const pack of packs) {
+    const steps = resolveConsentedInstallSteps(pack, targetWritePolicy);
+    if (steps.length === 0) {
+      continue;
+    }
+
+    const result = await executePackInstall(pack, target, cwd, { scope, steps });
+    if (!result.allSucceeded) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+export function resolveConsentedInstallSteps(
+  pack: PackDefinition,
+  targetWritePolicy: TargetWritePolicy
+): TargetInstallStep[] {
+  return [
+    ...(pack.install.shared ?? []),
+    ...(targetWritePolicy.opencode ? pack.install.opencode ?? [] : []),
+    ...(targetWritePolicy.codex ? pack.install.codex ?? [] : [])
+  ];
+}
+
+export function hasAnySourceInstallSteps(packs: PackDefinition[], targetWritePolicy: TargetWritePolicy): boolean {
+  return packs.some((pack) => resolveConsentedInstallSteps(pack, targetWritePolicy).length > 0);
+}
+
+export function policyToActiveTarget(policy: TargetWritePolicy): ActiveTarget {
+  if (policy.opencode && policy.codex) {
+    return "both";
+  }
+  if (policy.codex) {
+    return "codex";
+  }
+  return "opencode";
+}
 
 /**
  * Full pack installation:
  *
- * 1. Run upstream install commands (npx skills add, opencode plugin, binary, etc.)
- * 2. Write bundled SKILL.md as fallback if upstream install didn't already create it
- * 3. Update AGENTS.md routing block
- * 4. Update target-specific agent files (OpenCode/Codex)
+ * 1. Write bundled SKILL.md files
+ * 2. Update AGENTS.md routing block
+ * 3. Update target-specific agent files only when explicitly allowed
  *
- * Returns WriteActions for the files Mansafara manages (AGENTS.md, agent files,
- * config tracking). The upstream installer handles its own files.
+ * Returns WriteActions for the files Mansafara manages.
  */
 export async function createPackInstallActions(
   pack: PackDefinition,
@@ -31,21 +88,14 @@ export async function createPackInstallActions(
   const actions: WriteAction[] = [];
   const instructions = pack.installInstructions;
 
-  // 1. Run the real upstream install
-  const installResult = await executePackInstall(pack, context.target, context.cwd, {
-    dryRun: context.dryRun ?? false
-  });
-
-  // 2. Write bundled SKILL.md as fallback if upstream didn't create the file
-  const skillPath = resolve(context.cwd, `.agents/skills/${pack.name}/SKILL.md`);
-  const skillAlreadyExists = await fs.pathExists(skillPath);
-
-  if (!skillAlreadyExists && instructions?.skillContent) {
-    actions.push({
-      path: `.agents/skills/${pack.name}/SKILL.md`,
-      content: instructions.skillContent,
-      description: `${pack.name} skill (bundled fallback)`
-    });
+  // 1. Bundled skills are only fallback content. Source-installed packs should
+  // come from their upstream installer instead of Mansafara templates.
+  if (context.writeBundledSkillFallback ?? true) {
+    for (const action of createPackSkillActions(pack)) {
+      if (!(await fs.pathExists(resolve(context.cwd, action.path)))) {
+        actions.push(action);
+      }
+    }
   }
 
   // 3. Update AGENTS.md with routing block
@@ -72,10 +122,11 @@ export async function createPackInstallActions(
     });
   }
 
-  // 4. Target-specific agent updates
+  // 3. Target-specific agent updates
+  const allowTargetWrites = context.allowTargetWrites ?? { opencode: false, codex: false };
   if (instructions?.agentUpdates) {
     for (const update of instructions.agentUpdates) {
-      if (context.target === "opencode" || context.target === "both") {
+      if (allowTargetWrites.opencode) {
         const agentPath = `.opencode/agents/${update.agent}.md`;
         const fullPath = resolve(context.cwd, agentPath);
         const existingContent = (await fs.pathExists(fullPath))
@@ -96,7 +147,7 @@ export async function createPackInstallActions(
         });
       }
 
-      if (context.target === "codex" || context.target === "both") {
+      if (allowTargetWrites.codex) {
         const agentPath = `.codex/agents/${update.agent}.toml`;
         const fullPath = resolve(context.cwd, agentPath);
         const existingContent = (await fs.pathExists(fullPath))

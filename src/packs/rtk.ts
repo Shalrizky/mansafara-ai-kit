@@ -40,9 +40,7 @@ export const rtkPack: PackDefinition<"rtk"> = {
         method: "binary-install",
         commands: [
           { platform: "macos", command: "brew", args: ["install", "rtk"], description: "Install RTK via Homebrew" },
-          { platform: "linux", command: "sh", args: ["-c", "curl -fsSL https://raw.githubusercontent.com/rtk-ai/rtk/refs/heads/master/install.sh | sh"], description: "Install RTK via quick install script" },
-          { platform: "windows", command: "cargo", args: ["install", "--git", "https://github.com/rtk-ai/rtk"], description: "Install RTK via Cargo (requires Rust)" },
-          { platform: "any", command: "cargo", args: ["install", "--git", "https://github.com/rtk-ai/rtk"], description: "Install RTK via Cargo (requires Rust)" }
+          { platform: "linux", command: "sh", args: ["-c", "curl -fsSL https://raw.githubusercontent.com/rtk-ai/rtk/refs/heads/master/install.sh | sh"], description: "Install RTK via quick install script" }
         ]
       }
     ],

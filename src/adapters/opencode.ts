@@ -7,7 +7,7 @@ export function createOpenCodeActions(options: AdapterOptions): GeneratedFileAct
   return [
     {
       target: "opencode",
-      path: "opencode.jsonc",
+      path: ".opencode/opencode.json",
       content: createOpenCodeConfig(options),
       description: "OpenCode config"
     },
@@ -22,18 +22,25 @@ export function createOpenCodeActions(options: AdapterOptions): GeneratedFileAct
       path: `.opencode/commands/${name}.md`,
       content: createOpenCodeCommand(name),
       description: `OpenCode /${name} command`
-    }))
+    })),
+    {
+      target: "opencode",
+      path: ".opencode/plugins/.gitkeep",
+      content: "",
+      description: "OpenCode plugins directory"
+    }
   ];
 }
 
 function createOpenCodeConfig(options: AdapterOptions): string {
-  return `// mansafara managed file
-{
+  return `{
   "$schema": "https://opencode.ai/config.json",
-  "mansafara": {
-    "scope": "${options.scope}",
-    "target": "${options.target}",
-    "plugins": false
+  "plugin": [],
+  "agent": [
+    ${agentNames.map((n) => `"./.opencode/agents/${n}.md"`).join(",\n    ")}
+  ],
+  "skills": {
+    "paths": ["./.agents/skills"]
   }
 }
 `;
@@ -60,13 +67,10 @@ ${descriptions[name]}
 function createOpenCodeCommand(name: (typeof commandNames)[number]): string {
   return `# /${name}
 
-Run the Mansafara ${name} workflow for this project.
-
-- Inspect relevant project files before making recommendations.
-- Use generated skills when they match the task.
-- Keep output actionable and safe by default.
+Execute the ${name} command using available tools and Mansafara methodology.
 `;
 }
+
 
 function titleCase(value: string): string {
   return value

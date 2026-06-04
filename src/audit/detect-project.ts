@@ -62,7 +62,7 @@ export async function detectProject(rootDir = process.cwd()): Promise<ProjectAud
     aiSetup: {
       agentsMd: await pathExists(rootDir, "AGENTS.md"),
       agentsSkills: await pathExists(rootDir, ".agents/skills"),
-      opencode: await anyExists(rootDir, ["opencode.jsonc", ".opencode"]),
+      opencode: await anyExists(rootDir, [".opencode/opencode.json", ".opencode"]),
       codex: await pathExists(rootDir, ".codex"),
       config: await pathExists(rootDir, "ai-stack.config.json"),
       lockfile: await pathExists(rootDir, "ai-stack.lock.json")

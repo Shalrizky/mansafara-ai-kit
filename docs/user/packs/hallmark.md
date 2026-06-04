@@ -3,6 +3,12 @@
 Hallmark is a safe UI quality and design review skill pack.
 
 ```bash
+mansafara add hallmark --scope project
+```
+
+Optional preview:
+
+```bash
 mansafara add hallmark --scope project --dry-run
 ```
 

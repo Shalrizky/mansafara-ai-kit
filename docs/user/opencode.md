@@ -1,6 +1,6 @@
 # OpenCode Guide
 
-Mansafara can preview and generate OpenCode project setup.
+Mansafara can generate OpenCode project setup in the current repository.
 
 Mansafara does not replace OpenCode. For upstream OpenCode behavior, use the official docs:
 
@@ -9,16 +9,16 @@ Mansafara does not replace OpenCode. For upstream OpenCode behavior, use the off
 - [OpenCode agents CLI](https://opencode.ai/docs/cli/)
 - [OpenCode plugins](https://opencode.ai/docs/plugins/)
 
-## Preview OpenCode
+## Real Setup
 
 ```bash
-mansafara init --dry-run --target opencode
-mansafara target add opencode --dry-run
+mansafara init --new --target opencode --yes
+mansafara target add opencode
 ```
 
 Expected OpenCode files include:
 
-- `opencode.jsonc`
+- `.opencode/opencode.json`
 - `.opencode/agents/brainstorm.md`
 - `.opencode/agents/engineer.md`
 - `.opencode/agents/designer.md`
@@ -32,20 +32,42 @@ Expected OpenCode files include:
 
 OpenCode plugins are disabled by default.
 
+## Global OpenCode Setup
+
+```bash
+mansafara init --scope global --target opencode --yes
+```
+
+This writes:
+
+```txt
+~/.config/opencode/opencode.json
+```
+
+It does not create `.opencode/` in the current project. Use this when you want OpenCode defaults available across projects.
+
+OpenCode's official config docs describe global config under `~/.config/opencode/` and project config behavior. See [OpenCode config](https://opencode.ai/docs/config).
+
+## Optional Preview
+
+```bash
+mansafara init --dry-run --target opencode
+mansafara target add opencode --dry-run
+```
+
 ## Add OpenCode Setup With Mansafara
 
 For a new project:
 
 ```bash
-mansafara init --new --dry-run --target opencode
-mansafara init --new --yes --target opencode
+mansafara init --new --target opencode --yes
 ```
 
 For an existing project:
 
 ```bash
-mansafara target add opencode --dry-run
-mansafara add hallmark --scope project --dry-run
+mansafara target add opencode
+mansafara add hallmark --scope project
 ```
 
 ## Add OpenCode Plugins Manually
@@ -64,11 +86,11 @@ and global plugins in:
 ~/.config/opencode/plugins/
 ```
 
-OpenCode can also load npm plugin packages through `opencode.json`. Mansafara keeps plugin generation disabled because plugins can run hooks and custom tools.
+OpenCode can also load npm plugin packages through OpenCode config. Mansafara writes its config under `.opencode/opencode.json`.
 
 ## Add OpenCode Commands Manually
 
-Mansafara already previews baseline commands under `.opencode/commands/*`. To add your own commands manually, follow the official [OpenCode commands docs](https://opencode.ai/docs/commands/).
+Mansafara already generates baseline commands under `.opencode/commands/*`. To add your own commands manually, follow the official [OpenCode commands docs](https://opencode.ai/docs/commands/).
 
 The usual project path is:
 

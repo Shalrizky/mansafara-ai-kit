@@ -24,16 +24,16 @@ The audit engine detects project signals and turns them into recommendations. It
 - Installed project packs.
 - Lockfile previews.
 
-Use explicit `add`, `target`, or `init --new --yes` paths for writes.
+Use explicit `add`, `target`, or `init` paths for writes.
 
 ## After Audit
 
 After reading the preview, the user chooses what to apply:
 
 ```bash
-mansafara add hallmark --scope project --dry-run
-mansafara target add codex --dry-run
-mansafara switch codex --dry-run
+mansafara target add codex
+mansafara add hallmark --scope project
+mansafara switch codex
 ```
 
-This keeps audit recommendations separate from write decisions.
+Use `--dry-run` only when you want to inspect the exact change list before writing.

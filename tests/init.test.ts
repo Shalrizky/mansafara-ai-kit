@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import fs from "fs-extra";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { createInitWriteActions } from "../src/commands/init.js";
+import { createGlobalInitPlan, createInitWriteActions } from "../src/commands/init.js";
 import { createNewProjectProfilePlan } from "../src/init/profiles.js";
 import { writeActions, type WritePreview } from "../src/core/writer.js";
 
@@ -12,7 +12,7 @@ describe("init command", () => {
     const paths = actions.map((a) => a.path);
 
     expect(paths).toContain("AGENTS.md");
-    expect(paths).toContain("opencode.jsonc");
+    expect(paths).toContain(".opencode/opencode.json");
     expect(paths.some((p) => p.startsWith(".opencode/agents/"))).toBe(true);
     expect(paths).toContain(".codex/config.toml");
     expect(paths).toContain(".codex/rules/default.rules");
@@ -23,7 +23,7 @@ describe("init command", () => {
     const paths = actions.map((a) => a.path);
 
     expect(paths).toContain("AGENTS.md");
-    expect(paths).toContain("opencode.jsonc");
+    expect(paths).toContain(".opencode/opencode.json");
     expect(paths.some((p) => p.startsWith(".codex/"))).toBe(false);
   });
 
@@ -33,8 +33,41 @@ describe("init command", () => {
 
     expect(paths).toContain("AGENTS.md");
     expect(paths).toContain(".codex/config.toml");
-    expect(paths).not.toContain("opencode.jsonc");
+    expect(paths).not.toContain(".opencode/opencode.json");
     expect(paths.some((p) => p.startsWith(".opencode/"))).toBe(false);
+  });
+
+  it("previews OpenCode global config without project files", async () => {
+    const homeDir = await fs.mkdtemp(join(tmpdir(), "mansafara-home-"));
+
+    try {
+      const plan = await createGlobalInitPlan({ scope: "global", target: "opencode" }, homeDir);
+      const paths = plan.previews.map((preview: WritePreview) => preview.path);
+
+      expect(paths).toContain("~/.config/opencode/opencode.json");
+      expect(paths).not.toContain("ai-stack.config.json");
+      expect(paths).not.toContain("AGENTS.md");
+      expect(paths.some((path) => path.startsWith("~/.codex/"))).toBe(false);
+      expect(await fs.pathExists(join(homeDir, ".config", "opencode", "opencode.json"))).toBe(false);
+    } finally {
+      await fs.remove(homeDir);
+    }
+  });
+
+  it("previews Codex global config and rules", async () => {
+    const homeDir = await fs.mkdtemp(join(tmpdir(), "mansafara-home-"));
+
+    try {
+      const plan = await createGlobalInitPlan({ scope: "global", target: "codex" }, homeDir);
+      const paths = plan.previews.map((preview: WritePreview) => preview.path);
+
+      expect(paths).toContain("~/.codex/config.toml");
+      expect(paths).toContain("~/.codex/rules/default.rules");
+      expect(paths.some((path) => path.includes("ai-stack."))).toBe(false);
+      expect(paths.some((path) => path.startsWith("~/.config/opencode/"))).toBe(false);
+    } finally {
+      await fs.remove(homeDir);
+    }
   });
 
   it("previews new project minimal setup with config and shared target files", async () => {
@@ -48,7 +81,7 @@ describe("init command", () => {
       expect(plannedFiles).toContain("ai-stack.config.json");
       expect(plannedFiles).toContain("ai-stack.lock.json");
       expect(plannedFiles).toContain("AGENTS.md");
-      expect(plannedFiles).toContain("opencode.jsonc");
+      expect(plannedFiles).toContain(".opencode/opencode.json");
       expect(plannedFiles).toContain(".codex/config.toml");
       expect(plannedFiles).not.toContain(".opencode/agents/brainstorm.md");
       expect(await fs.pathExists(join(rootDir, "ai-stack.config.json"))).toBe(false);
@@ -114,7 +147,6 @@ function isAllowedNewProjectPath(path: string): boolean {
     path === "AGENTS.md" ||
     path === "ai-stack.config.json" ||
     path === "ai-stack.lock.json" ||
-    path === "opencode.jsonc" ||
     path.startsWith(".agents/skills/") ||
     path.startsWith(".opencode/") ||
     path.startsWith(".codex/")

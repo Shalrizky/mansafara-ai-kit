@@ -1,6 +1,6 @@
 # Flags Reference
 
-This page explains the flags that users see most often in Mansafara.
+This page explains the flags that users see most often in Mansafara. The main thing to know is that `--dry-run` is optional preview mode, not the only way to use the product.
 
 ## `--dry-run`
 
@@ -25,15 +25,19 @@ Used by:
 - `docs`
 - `sync`
 
+Use this when you want to see the exact folder/file plan first. It is a test/preview flag, not the normal required path.
+
 ## `--new`
 
 Switch `init` into new-project mode.
 
 ```bash
-mansafara init --new --dry-run
+mansafara init --new --target both --yes
 ```
 
 Use this when the real project app has not been scaffolded yet.
+
+`--new` is for project setup. It is not needed for `--scope global`.
 
 ## `--yes`
 
@@ -43,7 +47,7 @@ Explicitly allow a supported write path.
 mansafara init --new --yes
 ```
 
-This does not mean “force everything.” It only enables the write behavior that command already supports.
+This does not mean "force everything." It only enables the write behavior that command already supports.
 
 ## `--target`
 
@@ -72,7 +76,17 @@ Used by:
 - `add`
 - `caveman enable`
 
-Important: in the current phase, many global actions are still preview-only.
+Important: many global actions are still preview-only.
+
+For `init`, global setup is real when combined with `--yes`:
+
+```bash
+mansafara init --scope global --target both --yes
+```
+
+That writes user-level tool config under `~/.config/opencode/` and `~/.codex/`.
+
+For `add`, global pack behavior depends on the upstream pack installer. If upstream install fails, Mansafara does not register the pack in the current project.
 
 ## `--profile`
 
@@ -113,7 +127,6 @@ Important: this is still preview-only.
 These are common assumptions that are **not** true yet:
 
 - `pnpm init mansa`
-- interactive `mansafara init` wizard prompts
 - automatic global RTK/Caveman installation
 - automatic plugin generation for OpenCode or Codex
 - automatic docs rewrite

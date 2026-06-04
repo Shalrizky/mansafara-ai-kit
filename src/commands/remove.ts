@@ -1,10 +1,11 @@
 import { Command } from "commander";
 import fs from "fs-extra";
-import { resolve } from "node:path";
+import { resolve, dirname } from "node:path";
 import { readProjectConfig, removePackFromConfig, serializeConfig } from "../core/config.js";
 import { readProjectLockfile, removePackManagedFiles, serializeLockfile } from "../core/lockfile.js";
 import { resolvePack } from "../core/registry.js";
 import { previewWriteActions, writeActions, type WriteAction, type WritePreview } from "../core/writer.js";
+import { removeEmptyParentDirs } from "../utils/fs.js";
 import { logger } from "../utils/logger.js";
 
 export type RemoveOptions = {
@@ -75,6 +76,12 @@ export function registerRemoveCommand(program: Command): void {
         if (await fs.pathExists(fullPath)) {
           await fs.remove(fullPath);
           logger.list(`deleted  ${file}`);
+          await removeEmptyParentDirs(dirname(fullPath), [
+            resolve(cwd, ".agents/skills"),
+            resolve(cwd, ".opencode"),
+            resolve(cwd, ".codex"),
+            cwd
+          ]);
         }
       }
 

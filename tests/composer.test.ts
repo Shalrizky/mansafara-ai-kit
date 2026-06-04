@@ -24,7 +24,7 @@ describe("hybrid composer", () => {
     expect(plan.policy.skills).toContain("frontend-ui");
     expect(plan.policy.commands).toContain("typecheck");
     expect(plan.policy.agents).toContain("designer");
-    expect(plan.previews.map((preview) => preview.path)).toContain("opencode.jsonc");
+    expect(plan.previews.map((preview) => preview.path)).toContain(".opencode/opencode.json");
     expect(plan.previews.map((preview) => preview.path)).toContain(".codex/config.toml");
   });
 

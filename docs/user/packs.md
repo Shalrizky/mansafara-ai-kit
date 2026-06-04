@@ -9,8 +9,8 @@ Packs are reusable capabilities that Mansafara can represent in config, lockfile
 | `skill` | Can generate safe `.agents/skills/<pack>/SKILL.md` files. |
 | `audit-tool` | A safe project-understanding skill style. |
 | `native-source-skill` | Native/source-first behavior with safe fallback skills. |
-| `native-integration` | Native-first integration metadata; no installer in this phase. |
-| `mcp-tool` | Metadata only in this phase; no MCP config generation. |
+| `native-integration` | Native-first integration metadata; Mansafara does not run the installer for you. |
+| `mcp-tool` | Metadata only right now; no MCP config generation. |
 
 ## Current Packs
 
@@ -28,14 +28,14 @@ Packs are reusable capabilities that Mansafara can represent in config, lockfile
 Project-scope skill packs generate files under `.agents/skills/<pack>/SKILL.md`.
 
 ```bash
-mansafara add hallmark --scope project --dry-run
-mansafara add taste-skill --scope project --dry-run
-mansafara add understand-anything --scope project --dry-run
+mansafara add hallmark --scope project
+mansafara add taste-skill --scope project
+mansafara add understand-anything --scope project
 ```
 
-Dry-run previews the files. Supported project-scope add commands can write config, lockfile, and safe skill files when run without `--dry-run`.
+Supported project-scope add commands can write config, lockfile, and safe skill files when run without `--dry-run`.
 
-Global-scope native setup is different. Global RTK and Caveman commands describe native/source-first setup, but they do not install tools or patch global files in this phase.
+Global-scope native setup is different. `add rtk` and `add caveman` can attempt selected upstream install routes for the current project, while global commands stay descriptive.
 
 ## Current Generated Skill List
 

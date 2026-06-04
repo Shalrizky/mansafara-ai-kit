@@ -3,6 +3,12 @@
 ECC is a safe execution-control and collaboration skill pack.
 
 ```bash
+mansafara add ecc --scope project
+```
+
+Optional preview:
+
+```bash
 mansafara add ecc --scope project --dry-run
 ```
 
@@ -17,7 +23,7 @@ mansafara add ecc --scope project --dry-run
 The `full` new-project preset includes ECC.
 
 ```bash
-mansafara init --new --dry-run --preset full
+mansafara init --new --target both --yes --preset full
 ```
 
 ECC does not enable hooks, plugins, installers, or network behavior.

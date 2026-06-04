@@ -370,7 +370,7 @@ mansafara-ai-kit/
 │  │  ├─ opencode/
 │  │  │  ├─ agents/
 │  │  │  ├─ commands/
-│  │  │  └─ opencode.jsonc
+│  │  │  └─ opencode.json
 │  │  └─ codex/
 │  │     ├─ agents/
 │  │     ├─ config.toml
@@ -501,7 +501,7 @@ project/
 ├─ ai-stack.lock.json
 ├─ .agents/
 │  └─ skills/
-├─ opencode.jsonc
+├─ opencode.json
 ├─ .opencode/
 └─ .codex/
 ```
@@ -520,7 +520,7 @@ AGENTS.md
 ### OpenCode target
 
 ```txt
-opencode.jsonc
+opencode.json
 .opencode/
 ├─ agents/
 ├─ commands/
@@ -563,7 +563,7 @@ project/
 │     │  └─ SKILL.md
 │     └─ update-docs/
 │        └─ SKILL.md
-├─ opencode.jsonc
+├─ opencode.json
 ├─ .opencode/
 │  ├─ agents/
 │  │  ├─ brainstorm.md
@@ -1552,7 +1552,7 @@ Expected dry-run includes:
 AGENTS.md
 .agents/skills/code-review/SKILL.md
 .agents/skills/update-docs/SKILL.md
-opencode.jsonc
+opencode.json
 .opencode/agents/brainstorm.md
 .opencode/commands/update-docs.md
 .codex/config.toml
@@ -1648,7 +1648,7 @@ AGENTS.md
 ai-stack.config.json
 ai-stack.lock.json
 .agents/skills/*
-opencode.jsonc
+opencode.json
 .opencode/agents/*
 .opencode/commands/*
 .codex/config.toml
@@ -1712,7 +1712,7 @@ mansafara target add opencode
 Result:
 
 ```txt
-opencode.jsonc
+opencode.json
 .opencode/agents/*
 .opencode/commands/*
 ai-stack.config.json updated

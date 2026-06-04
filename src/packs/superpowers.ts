@@ -68,7 +68,7 @@ use skill tool to load superpowers/brainstorming
 ## Source
 
 Upstream: https://github.com/obra/superpowers
-OpenCode Install: Add \`"superpowers@git+https://github.com/obra/superpowers.git"\` to \`opencode.json\` plugin array.
+OpenCode Install: Add \`"superpowers@git+https://github.com/obra/superpowers.git"\` to \`.opencode/opencode.json\` plugin array.
 `,
     agentUpdates: [
       {

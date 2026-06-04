@@ -7,6 +7,7 @@ import { packRegistry } from "../src/core/registry.js";
 const requiredUserPages = [
   "docs/user/getting-started.md",
   "docs/user/install-and-first-choice.md",
+  "docs/user/install-routes.md",
   "docs/user/flags.md",
   "docs/user/commands.md",
   "docs/user/commands/doctor.md",

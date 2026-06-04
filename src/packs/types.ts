@@ -13,7 +13,7 @@ export type PackInstallInstructions = {
  * How Mansafara should install a pack for a specific target.
  *
  * - `npx-skill`: Run `npx -y skills add <repo>` (standard skill installer).
- * - `opencode-plugin`: Add entry to `opencode.json` plugin array.
+ * - `opencode-plugin`: Add entry to `.opencode/opencode.json` plugin array.
  * - `binary-install`: Run a binary install command (brew, cargo, curl, etc.).
  * - `npm-global`: Run `npm i -g <package>` for MCP tools.
  * - `run-command`: Run an arbitrary install/init command.

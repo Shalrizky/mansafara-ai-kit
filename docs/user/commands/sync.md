@@ -16,4 +16,4 @@ mansafara sync --dry
 
 ## Writes
 
-Sync is preview-only. It writes nothing in Phase 10.
+Sync is report-only right now. It writes nothing unless a later implementation enables safe write mode.

@@ -17,11 +17,11 @@ mansafara caveman disable --scope global
 ## Project Skill Alternative
 
 ```bash
-mansafara add caveman --scope project --dry-run
+mansafara add caveman --scope project
 ```
 
-This previews `.agents/skills/caveman/SKILL.md`.
+This writes `.agents/skills/caveman/SKILL.md` into the current project.
 
 ## Writes
 
-Caveman commands do not patch global or project AGENTS files and do not install Caveman source files in this phase.
+`mansafara caveman ...` commands report or plan native/source-first setup. `mansafara add caveman --scope project` is the command that attempts Caveman's selected upstream install route.

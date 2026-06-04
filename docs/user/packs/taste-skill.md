@@ -3,6 +3,12 @@
 Taste Skill is a safe product-quality skill pack.
 
 ```bash
+mansafara add taste-skill --scope project
+```
+
+Optional preview:
+
+```bash
 mansafara add taste-skill --scope project --dry-run
 ```
 

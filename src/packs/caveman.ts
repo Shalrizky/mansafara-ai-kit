@@ -41,8 +41,21 @@ export const cavemanPack: CavemanPackDefinition = {
   modes: ["passive", "project-on", "default-on"],
   source: { repo: "JuliusBrussee/caveman", type: "github" },
   install: {
-    shared: [
-      { method: "npx-skill", repo: "JuliusBrussee/caveman" }
+    opencode: [
+      {
+        method: "run-command",
+        command: "npx",
+        args: ["-y", "github:JuliusBrussee/caveman", "--", "--only", "opencode"],
+        description: "Install Caveman for OpenCode"
+      }
+    ],
+    codex: [
+      {
+        method: "run-command",
+        command: "npx",
+        args: ["-y", "skills", "add", "JuliusBrussee/caveman", "-a", "codex"],
+        description: "Install Caveman for Codex"
+      }
     ]
   },
   installInstructions: {

@@ -21,6 +21,12 @@ export function createCodexActions(options: AdapterOptions): GeneratedFileAction
       path: ".codex/rules/default.rules",
       content: codexDefaultRules,
       description: "Conservative Codex rules"
+    },
+    {
+      target: "codex",
+      path: ".codex/plugins/.gitkeep",
+      content: "",
+      description: "Codex plugins directory"
     }
   ];
 }
@@ -33,6 +39,9 @@ scope = "${options.scope}"
 target = "${options.target}"
 hooks = false
 plugins = false
+
+# Agents
+${agentNames.map((n) => `agents = ["./agents/${n}.toml"]`).join("\n")}
 `;
 }
 

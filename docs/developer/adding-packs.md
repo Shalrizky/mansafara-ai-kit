@@ -26,6 +26,6 @@ Pack definitions include:
 
 Skill and audit packs may generate safe `.agents/skills/<pack>/SKILL.md` files.
 
-Risky packs must stay metadata-only unless a later phase explicitly implements and tests the risky path. CodeGraph is currently represented as MCP metadata and does not generate MCP config.
+Risky packs must stay metadata-only unless a later implementation explicitly implements and tests the risky path. CodeGraph is currently represented as MCP metadata and does not generate MCP config.
 
 RTK and Caveman must stay native/source-first. Do not reimplement their engines.
