@@ -75,7 +75,6 @@ export function registerTargetCommand(program: Command): void {
     .option("--dry-run", "Preview writes without changing files.")
     .action(async (targetValue: TargetName, options: TargetOptions) => {
       const plan = await createTargetRemovePlan(targetValue);
-      logger.info("Phase 6 target remove updates config/lockfile only; target files are not deleted yet.");
       await finishTargetPlan("Mansafara target remove", plan, options);
     });
 }

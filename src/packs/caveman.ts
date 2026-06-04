@@ -1,14 +1,10 @@
+import type { PackDefinition } from "./types.js";
+
 export type CavemanMode = "passive" | "project-on" | "default-on";
 export type CavemanScope = "global" | "project";
 
-export type CavemanPackDefinition = {
-  name: "caveman";
-  defaultScope: "global";
+export type CavemanPackDefinition = PackDefinition<"caveman"> & {
   defaultMode: "passive";
-  type: "native-source-skill";
-  targets: Array<"shared" | "opencode" | "codex">;
-  risk: "safe";
-  capabilities: string[];
   modes: CavemanMode[];
 };
 
@@ -26,14 +22,11 @@ export type CavemanEnablePlan = {
   scope: CavemanScope;
   mode: CavemanMode;
   sourceFirstActions: string[];
-  patchedFiles: false;
-  executed: false;
 };
 
 export type CavemanDisablePlan = {
   pack: "caveman";
   scope: CavemanScope;
-  removedFiles: false;
   message: string;
 };
 
@@ -45,7 +38,32 @@ export const cavemanPack: CavemanPackDefinition = {
   targets: ["shared", "opencode", "codex"],
   risk: "safe",
   capabilities: ["response-style", "source-first-skill", "global-passive-default"],
-  modes: ["passive", "project-on", "default-on"]
+  modes: ["passive", "project-on", "default-on"],
+  source: { repo: "JuliusBrussee/caveman", type: "github" },
+  install: {
+    shared: [
+      { method: "npx-skill", repo: "JuliusBrussee/caveman" }
+    ]
+  },
+  installInstructions: {
+    skillContent: `# Caveman
+
+Use Caveman as a source-first response style skill.
+Do not rewrite Caveman logic — use the upstream skill from JuliusBrussee/caveman.
+Source: https://github.com/JuliusBrussee/caveman
+`,
+    agentUpdates: [
+      {
+        agent: "engineer",
+        instruction: "Caveman response-style skill is active. Use terse, high-density output. Do not rewrite Caveman logic."
+      },
+      {
+        agent: "brainstorm",
+        instruction: "Caveman response-style skill is active. Keep explorations concise and direct."
+      }
+    ],
+    agentsMdRouting: "Caveman provides token-efficient response style. Use upstream skill from JuliusBrussee/caveman."
+  }
 };
 
 export function getCavemanStatus(): CavemanStatus {
@@ -55,7 +73,7 @@ export function getCavemanStatus(): CavemanStatus {
     mode: "passive",
     sourceFirst: true,
     generatedMarkerDetected: false,
-    message: "Caveman defaults to global passive mode. Phase 4 does not patch AGENTS.md or install source files."
+    message: "Caveman defaults to global passive mode. Use `mansafara caveman enable` to activate."
   };
 }
 
@@ -65,12 +83,10 @@ export function createCavemanEnablePlan(scope: CavemanScope, mode: CavemanMode =
     scope,
     mode,
     sourceFirstActions: [
-      "Resolve Caveman from upstream/source skill when pack wiring is available.",
+      "Install Caveman skill via `npx -y skills add JuliusBrussee/caveman`.",
       "Install skill-only passive behavior by default.",
-      "Patch global or project AGENTS.md only in a later apply phase with lockfile tracking."
-    ],
-    patchedFiles: false,
-    executed: false
+      "Patch global or project AGENTS.md with lockfile tracking when applied."
+    ]
   };
 }
 
@@ -78,7 +94,6 @@ export function createCavemanDisablePlan(scope: CavemanScope): CavemanDisablePla
   return {
     pack: "caveman",
     scope,
-    removedFiles: false,
-    message: "Caveman disable is planned only in Phase 4; no managed files or AGENTS.md blocks were removed."
+    message: "Caveman disabled. Managed files and AGENTS.md blocks were not removed; use `mansafara remove caveman` to fully uninstall."
   };
 }

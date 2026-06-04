@@ -5,7 +5,8 @@ import type { ProjectAudit } from "../audit/detect-project.js";
 import type { AuditRecommendation } from "../audit/recommend.js";
 import { type ActiveTarget, type AiStackConfig } from "../core/config.js";
 import { readProjectLockfile, serializeLockfile, upsertManagedFile } from "../core/lockfile.js";
-import { createPackSkillActions, resolvePack } from "../core/registry.js";
+import { resolvePack } from "../core/registry.js";
+import { createPackInstallActions } from "../core/pack-installer.js";
 import { previewWriteActions, type WriteAction, type WritePreview } from "../core/writer.js";
 import { createCapabilityGraph, type CapabilityNode } from "./capability-graph.js";
 import { resolveCapabilityConflicts } from "./conflict-resolver.js";
@@ -29,10 +30,13 @@ export type HybridCompositionPlan = {
 export async function createHybridCompositionPlan(input: HybridCompositionInput): Promise<HybridCompositionPlan> {
   const capabilities = resolveCapabilityConflicts(createCapabilityGraph(input.recommendation.recommendations, input.config));
   const policy = compilePolicy(capabilities);
+  
+  const configuredPackActions = await createConfiguredPackActions(input.config, input.cwd);
+
   const generatedActions = dedupeActions([
     ...createTargetActions(input.config),
     ...createAuditSkillActions(input.recommendation.recommendations),
-    ...createConfiguredPackActions(input.config)
+    ...configuredPackActions
   ]);
   const lockfile = await readProjectLockfile(input.cwd);
   const nextLockfile = generatedActions.reduce(
@@ -64,10 +68,19 @@ function createTargetActions(config: AiStackConfig): WriteAction[] {
   ];
 }
 
-function createConfiguredPackActions(config: AiStackConfig): WriteAction[] {
-  return Object.entries(config.packs)
+async function createConfiguredPackActions(config: AiStackConfig, cwd: string): Promise<WriteAction[]> {
+  const actions: WriteAction[] = [];
+  const target = config.activeTarget;
+  const packs = Object.entries(config.packs)
     .filter(([, packConfig]) => packConfig.enabled && packConfig.scope === "project")
-    .flatMap(([packName]) => createPackSkillActions(resolvePack(packName)));
+    .map(([packName]) => resolvePack(packName));
+
+  for (const pack of packs) {
+    const packActions = await createPackInstallActions(pack, { target, scope: "project", cwd });
+    actions.push(...packActions);
+  }
+
+  return actions;
 }
 
 function normalizeActiveTarget(target: ActiveTarget): AdapterOptions["target"] {

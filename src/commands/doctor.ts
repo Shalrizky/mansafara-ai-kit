@@ -7,7 +7,8 @@ export type DoctorResult = {
   nodeVersion: string;
   cwd: string;
   packageJsonFound: boolean;
-  planFound: boolean;
+  configFound: boolean;
+  lockfileFound: boolean;
 };
 
 export function runDoctor(cwd = process.cwd()): DoctorResult {
@@ -15,7 +16,8 @@ export function runDoctor(cwd = process.cwd()): DoctorResult {
     nodeVersion: process.versions.node,
     cwd,
     packageJsonFound: existsSync(join(cwd, "package.json")),
-    planFound: existsSync(join(cwd, "dev-plan", "PLAN-mansafara-final.md"))
+    configFound: existsSync(join(cwd, "ai-stack.config.json")),
+    lockfileFound: existsSync(join(cwd, "ai-stack.lock.json"))
   };
 }
 
@@ -30,9 +32,10 @@ export function registerDoctorCommand(program: Command): void {
       logger.item("Node.js", result.nodeVersion);
       logger.item("Working directory", result.cwd);
       logger.check(result.packageJsonFound, "package.json");
-      logger.check(result.planFound, "dev-plan/PLAN-mansafara-final.md");
+      logger.check(result.configFound, "ai-stack.config.json");
+      logger.check(result.lockfileFound, "ai-stack.lock.json");
 
-      if (!result.packageJsonFound || !result.planFound) {
+      if (!result.packageJsonFound) {
         process.exitCode = 1;
       }
     });

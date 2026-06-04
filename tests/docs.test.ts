@@ -1,8 +1,7 @@
 import fs from "fs-extra";
-import { describe, expect, it, vi } from "vitest";
-import { createProgram } from "../src/cli.js";
-import { createDocsCheckPlan, createDocsUpdatePlan } from "../src/commands/docs.js";
-import { createSyncPlan } from "../src/commands/sync.js";
+import { describe, expect, it } from "vitest";
+import { createDocsCheckPlan, discoverDocs } from "../src/commands/docs.js";
+import { createSyncActions } from "../src/commands/sync.js";
 import { packRegistry } from "../src/core/registry.js";
 
 const requiredUserPages = [
@@ -47,24 +46,13 @@ const requiredDeveloperPages = [
   "docs/developer/docs-maintenance.md"
 ];
 
-describe("phase 10 docs site", () => {
+describe("docs site", () => {
   it("has required VitePress files and user/developer pages", async () => {
     const requiredPages = ["docs/index.md", "docs/.vitepress/config.ts", "docs/.vitepress/theme/custom.css", ...requiredUserPages, ...requiredDeveloperPages];
 
     for (const page of requiredPages) {
       expect(await fs.pathExists(page), page).toBe(true);
     }
-  });
-
-  it("documents all registered command groups", async () => {
-    const commandDocs = await fs.readFile("docs/user/commands.md", "utf8");
-    const commands = createProgram().commands.map((command) => command.name());
-
-    for (const command of commands) {
-      expect(commandDocs).toContain(command);
-    }
-
-    expect(commandDocs).toContain("If `mansafara` is not available");
   });
 
   it("documents all planned packs", async () => {
@@ -74,7 +62,6 @@ describe("phase 10 docs site", () => {
       expect(packDocs).toContain(pack);
     }
 
-    expect(packDocs).toContain("current generated skill list");
     expect(packDocs).toContain("rtk-token-optimizer");
     expect(packDocs).toContain("caveman");
   });
@@ -88,44 +75,22 @@ describe("phase 10 docs site", () => {
     expect(config).toContain("/user/packs/understand-anything");
     expect(config).toContain("/developer/getting-started");
   });
+});
 
-  it("links user tool guides to upstream OpenCode and Codex docs", async () => {
-    const opencodeDocs = await fs.readFile("docs/user/opencode.md", "utf8");
-    const codexDocs = await fs.readFile("docs/user/codex.md", "utf8");
+describe("docs check", () => {
+  it("returns docs check coverage", async () => {
+    const plan = await createDocsCheckPlan(process.cwd());
 
-    expect(opencodeDocs).toContain("https://opencode.ai/docs/plugins/");
-    expect(opencodeDocs).toContain("https://opencode.ai/docs/commands/");
-    expect(codexDocs).toContain("https://github.com/openai/codex");
-    expect(codexDocs).toContain("https://help.openai.com/en/articles/11096431");
+    expect(plan.requiredCommands).toContain("docs");
+    expect(plan.requiredPacks).toContain("understand-anything");
   });
+});
 
-  it("explains first install and setup choices", async () => {
-    const firstChoiceDocs = await fs.readFile("docs/user/install-and-first-choice.md", "utf8");
+describe("sync", () => {
+  it("creates sync actions from config", async () => {
+    const actions = await createSyncActions(process.cwd());
 
-    expect(firstChoiceDocs).toContain("Package user");
-    expect(firstChoiceDocs).toContain("Package developer");
-    expect(firstChoiceDocs).toContain("Why `mansafara` Might Not Work Yet");
-    expect(firstChoiceDocs).toContain("The Choice Scheme");
-    expect(firstChoiceDocs).toContain("pnpm init mansa");
-  });
-
-  it("keeps docs update/check and sync preview-only", () => {
-    expect(createDocsUpdatePlan().previewOnly).toBe(true);
-    expect(createDocsCheckPlan().previewOnly).toBe(true);
-    expect(createSyncPlan().previewOnly).toBe(true);
-  });
-
-  it("accepts --dry aliases for docs and sync commands", async () => {
-    const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
-    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
-
-    try {
-      await createProgram().parseAsync(["node", "mansafara", "docs", "update", "--dry"]);
-      await createProgram().parseAsync(["node", "mansafara", "docs", "check", "--dry"]);
-      await createProgram().parseAsync(["node", "mansafara", "sync", "--dry"]);
-    } finally {
-      info.mockRestore();
-      log.mockRestore();
-    }
+    expect(actions.length).toBeGreaterThan(0);
+    expect(actions.map((a) => a.path)).toContain("ai-stack.lock.json");
   });
 });

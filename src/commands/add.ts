@@ -1,12 +1,15 @@
 import { Command, Option } from "commander";
+import pc from "picocolors";
 import { addPackToConfig, readProjectConfig, serializeConfig, type PackConfig } from "../core/config.js";
-import { readProjectLockfile, serializeLockfile, upsertManagedFile } from "../core/lockfile.js";
-import { createPackSkillActions, resolvePack } from "../core/registry.js";
+import { readProjectLockfile, serializeLockfile, upsertManagedFile, upsertSource } from "../core/lockfile.js";
+import { resolvePack } from "../core/registry.js";
+import { createPackInstallActions } from "../core/pack-installer.js";
 import { previewWriteActions, writeActions, type WriteAction, type WritePreview } from "../core/writer.js";
 import { logger } from "../utils/logger.js";
 
 export type AddOptions = {
   scope?: "global" | "project";
+  target?: "opencode" | "codex" | "both";
   mode?: string;
   as?: string;
   dryRun?: boolean;
@@ -36,7 +39,19 @@ export async function createAddPlan(packNames: string[], options: AddOptions = {
 
   const config = await readProjectConfig(cwd);
   const lockfile = await readProjectLockfile(cwd);
-  const generatedActions = packs.flatMap(createPackSkillActions);
+  
+  const generatedActions: WriteAction[] = [];
+  const target = options.target ?? config.activeTarget;
+  for (const pack of packs) {
+    const packActions = await createPackInstallActions(pack, {
+      target,
+      scope,
+      cwd,
+      dryRun: options.dryRun ?? false
+    });
+    generatedActions.push(...packActions);
+  }
+
   const nextConfig = packs.reduce((current, pack) => {
     const packConfig: PackConfig = {
       enabled: true,
@@ -45,10 +60,17 @@ export async function createAddPlan(packNames: string[], options: AddOptions = {
     };
     return addPackToConfig(current, pack.name, packConfig);
   }, config);
-  const nextLockfile = generatedActions.reduce((current, action) => {
-    const pack = findPackForAction(action.path, packs.map((pack) => pack.name));
+
+  // Track sources in lockfile
+  let nextLockfile = generatedActions.reduce((current, action) => {
+    const pack = findPackForAction(action.path, packs.map((p) => p.name));
     return upsertManagedFile(current, { path: action.path, pack, scope }, action.content);
   }, lockfile);
+
+  for (const pack of packs) {
+    nextLockfile = upsertSource(nextLockfile, pack.name, `https://github.com/${pack.source.repo}`, "latest");
+  }
+
   const actions: WriteAction[] = [
     { path: "ai-stack.config.json", content: serializeConfig(nextConfig), description: "Mansafara project config" },
     { path: "ai-stack.lock.json", content: serializeLockfile(nextLockfile), description: "Mansafara project lockfile" },
@@ -67,30 +89,35 @@ export async function createAddPlan(packNames: string[], options: AddOptions = {
 export function registerAddCommand(program: Command): void {
   program
     .command("add")
-    .description("Add one or more Mansafara packs.")
+    .description("Add one or more Mansafara packs (installs upstream + configures agents).")
     .argument("<pack...>", "Pack names to add.")
     .addOption(new Option("--scope <scope>", "Pack scope.").choices(["project", "global"]).default("project"))
+    .addOption(new Option("--target <target>", "Target AI tool.").choices(["opencode", "codex", "both"]))
     .option("--mode <mode>", "Pack mode.")
     .option("--as <type>", "Pack representation type.")
-    .option("--dry-run", "Preview writes without changing files.")
+    .option("--dry-run", "Preview what would be installed without running anything.")
     .action(async (packNames: string[], options: AddOptions) => {
-      const plan = await createAddPlan(packNames, options);
+      const cwd = process.cwd();
 
       logger.title("Mansafara add");
-      logger.item("Scope", plan.scope);
-      logger.item("Packs", plan.packs.join(", "));
+      logger.item("Packs", packNames.join(", "));
+
+      const plan = await createAddPlan(packNames, options, cwd);
 
       if (plan.globalPreviewOnly) {
-        logger.info("Global pack setup is preview-only in Phase 5. No files were written.");
+        logger.info("Global pack registration noted. Global skill files are managed in ~/.mansafara/ai-kit/.");
         return;
       }
 
       if (options.dryRun) {
+        logger.info(`\n${pc.dim("Managed file changes (dry run):")}`);
         printPreviews(plan.previews);
         return;
       }
 
-      const results = await writeActions(process.cwd(), plan.actions);
+      // Write Mansafara managed files (config, lockfile, AGENTS.md, agent files)
+      logger.info(`\n${pc.dim("Mansafara managed files:")}`);
+      const results = await writeActions(cwd, plan.actions);
       printPreviews(results);
     });
 }
@@ -100,7 +127,12 @@ function defaultPackMode(type: string): string {
 }
 
 function findPackForAction(path: string, packNames: string[]): string {
-  return packNames.find((pack) => path.includes(pack)) ?? packNames[0] ?? "unknown";
+  if (path === "AGENTS.md") return "target-shared";
+  if (path.startsWith(".codex/")) return "target-codex";
+  if (path.startsWith(".opencode/")) return "target-opencode";
+  const matchingPack = packNames.find((pack) => path.includes(pack));
+  if (matchingPack) return `skill-${matchingPack}`;
+  return "add";
 }
 
 function printPreviews(previews: Array<{ action: string; path: string }>): void {

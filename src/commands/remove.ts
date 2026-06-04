@@ -1,4 +1,6 @@
 import { Command } from "commander";
+import fs from "fs-extra";
+import { resolve } from "node:path";
 import { readProjectConfig, removePackFromConfig, serializeConfig } from "../core/config.js";
 import { readProjectLockfile, removePackManagedFiles, serializeLockfile } from "../core/lockfile.js";
 import { resolvePack } from "../core/registry.js";
@@ -13,13 +15,19 @@ export type RemovePlan = {
   packs: string[];
   actions: WriteAction[];
   previews: WritePreview[];
-  removedFiles: false;
+  filesToDelete: string[];
 };
 
 export async function createRemovePlan(packNames: string[], cwd = process.cwd()): Promise<RemovePlan> {
   const packs = packNames.map(resolvePack);
   const config = await readProjectConfig(cwd);
   const lockfile = await readProjectLockfile(cwd);
+
+  // Find managed files to delete
+  const filesToDelete = lockfile.managedFiles
+    .filter((entry) => packs.some((pack) => entry.pack === pack.name || entry.pack === `skill-${pack.name}`))
+    .map((entry) => entry.path);
+
   const nextConfig = packs.reduce((current, pack) => removePackFromConfig(current, pack.name), config);
   const nextLockfile = packs.reduce((current, pack) => removePackManagedFiles(current, pack.name), lockfile);
   const actions: WriteAction[] = [
@@ -31,29 +39,47 @@ export async function createRemovePlan(packNames: string[], cwd = process.cwd())
     packs: packs.map((pack) => pack.name),
     actions,
     previews: await previewWriteActions(cwd, actions),
-    removedFiles: false
+    filesToDelete
   };
 }
 
 export function registerRemoveCommand(program: Command): void {
   program
     .command("remove")
-    .description("Remove one or more Mansafara packs from project state.")
+    .description("Remove one or more Mansafara packs and their managed files.")
     .argument("<pack...>", "Pack names to remove.")
-    .option("--dry-run", "Preview writes without changing files.")
+    .option("--dry-run", "Preview removal without changing files.")
     .action(async (packNames: string[], options: RemoveOptions) => {
-      const plan = await createRemovePlan(packNames);
+      const cwd = process.cwd();
+      const plan = await createRemovePlan(packNames, cwd);
 
       logger.title("Mansafara remove");
       logger.item("Packs", plan.packs.join(", "));
-      logger.info("Phase 5 removal updates config/lockfile only; managed files are not deleted yet.");
+
+      if (plan.filesToDelete.length > 0) {
+        logger.info("Managed files to remove:");
+        for (const file of plan.filesToDelete) {
+          logger.list(`delete   ${file}`);
+        }
+      }
 
       if (options.dryRun) {
         printPreviews(plan.previews);
+        logger.info("No files were changed (dry run).");
         return;
       }
 
-      const results = await writeActions(process.cwd(), plan.actions);
+      // Delete managed files
+      for (const file of plan.filesToDelete) {
+        const fullPath = resolve(cwd, file);
+        if (await fs.pathExists(fullPath)) {
+          await fs.remove(fullPath);
+          logger.list(`deleted  ${file}`);
+        }
+      }
+
+      // Update config and lockfile
+      const results = await writeActions(cwd, plan.actions);
       printPreviews(results);
     });
 }

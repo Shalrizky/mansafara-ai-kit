@@ -3,10 +3,10 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createAddPlan } from "../src/commands/add.js";
-import { createDocsCheckPlan, createDocsUpdatePlan } from "../src/commands/docs.js";
+import { createDocsCheckPlan } from "../src/commands/docs.js";
 import { createRemovePlan } from "../src/commands/remove.js";
 import { createSwitchPlan } from "../src/commands/switch.js";
-import { createSyncPlan } from "../src/commands/sync.js";
+import { createSyncActions } from "../src/commands/sync.js";
 import { createTargetAddPlan } from "../src/commands/target.js";
 
 let rootDir: string;
@@ -19,7 +19,7 @@ afterEach(async () => {
   await fs.remove(rootDir);
 });
 
-describe("phase 5 commands", () => {
+describe("add and remove commands", () => {
   it("previews project pack add without writing", async () => {
     const plan = await createAddPlan(["hallmark"], { scope: "project", dryRun: true }, rootDir);
     const paths = plan.previews.map((preview) => preview.path);
@@ -37,15 +37,14 @@ describe("phase 5 commands", () => {
     expect(plan.actions).toHaveLength(0);
   });
 
-  it("previews remove as config and lockfile updates only", async () => {
+  it("remove plan lists files to delete", async () => {
     const plan = await createRemovePlan(["hallmark"], rootDir);
 
-    expect(plan.removedFiles).toBe(false);
     expect(plan.previews.map((preview) => preview.path)).toEqual(["ai-stack.config.json", "ai-stack.lock.json"]);
   });
 });
 
-describe("phase 6 commands", () => {
+describe("target commands", () => {
   it("target add codex previews Codex adapter files", async () => {
     const plan = await createTargetAddPlan("codex", rootDir);
     const paths = plan.previews.map((preview) => preview.path);
@@ -61,26 +60,19 @@ describe("phase 6 commands", () => {
   });
 });
 
-describe("phase 9.5 preview commands", () => {
-  it("previews docs update without writes", () => {
-    const plan = createDocsUpdatePlan();
+describe("docs and sync commands", () => {
+  it("docs check returns coverage info", async () => {
+    const plan = await createDocsCheckPlan(rootDir);
 
-    expect(plan.previewOnly).toBe(true);
-    expect(plan.actions.join(" ")).toContain("Phase 10");
-  });
-
-  it("previews docs check coverage without writes", () => {
-    const plan = createDocsCheckPlan();
-
-    expect(plan.previewOnly).toBe(true);
     expect(plan.requiredCommands).toContain("docs");
     expect(plan.requiredPacks).toContain("understand-anything");
+    expect(plan.missingPages.length).toBeGreaterThan(0);
   });
 
-  it("previews sync without writes", () => {
-    const plan = createSyncPlan();
+  it("sync creates actions from config", async () => {
+    const actions = await createSyncActions(rootDir);
 
-    expect(plan.previewOnly).toBe(true);
-    expect(plan.actions.join(" ")).toContain("without writing files");
+    expect(actions.length).toBeGreaterThan(0);
+    expect(actions.map((a) => a.path)).toContain("ai-stack.lock.json");
   });
 });

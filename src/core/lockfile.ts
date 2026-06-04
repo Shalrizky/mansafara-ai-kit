@@ -69,6 +69,21 @@ export function removePackManagedFiles(lockfile: AiStackLockfile, pack: string):
   };
 }
 
+export function upsertSource(
+  lockfile: AiStackLockfile,
+  packName: string,
+  source: string,
+  version: string
+): AiStackLockfile {
+  return {
+    ...lockfile,
+    sources: {
+      ...lockfile.sources,
+      [packName]: { source, version }
+    }
+  };
+}
+
 export function serializeLockfile(lockfile: AiStackLockfile): string {
   return `${JSON.stringify(lockfile, null, 2)}\n`;
 }

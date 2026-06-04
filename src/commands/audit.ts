@@ -3,6 +3,7 @@ import { detectProject, type ProjectAudit } from "../audit/detect-project.js";
 import { recommendProject, type AuditRecommendation } from "../audit/recommend.js";
 import { createHybridCompositionPlan, type HybridCompositionPlan } from "../compose/hybrid-composer.js";
 import { readProjectConfig } from "../core/config.js";
+import { writeActions } from "../core/writer.js";
 import { logger } from "../utils/logger.js";
 
 export type AuditOptions = {
@@ -13,7 +14,6 @@ export type AuditOptions = {
 export type AuditPlan = {
   audit: ProjectAudit;
   recommendation: AuditRecommendation;
-  applyPreviewOnly: boolean;
   composition?: HybridCompositionPlan;
 };
 
@@ -33,7 +33,6 @@ export async function createAuditPlan(cwd = process.cwd(), options: Pick<AuditOp
   return {
     audit,
     recommendation,
-    applyPreviewOnly: true,
     ...(composition ? { composition } : {})
   };
 }
@@ -43,9 +42,10 @@ export function registerAuditCommand(program: Command): void {
     .command("audit")
     .description("Audit the current project and recommend Mansafara setup.")
     .option("--json", "Print machine-readable audit output.")
-    .option("--apply", "Preview the recommended apply plan.")
+    .option("--apply", "Apply the recommended setup.")
     .action(async (options: AuditOptions) => {
-      const plan = await createAuditPlan(process.cwd(), options.apply ? { apply: true } : {});
+      const cwd = process.cwd();
+      const plan = await createAuditPlan(cwd, options.apply ? { apply: true } : {});
 
       if (options.json) {
         console.log(JSON.stringify(plan, null, 2));
@@ -66,14 +66,9 @@ export function registerAuditCommand(program: Command): void {
       }
 
       if (options.apply) {
-        logger.info("Apply preview:");
         if (!plan.composition) {
-          logger.list("No composed actions were created.");
+          logger.info("No composed actions were created.");
           return;
-        }
-
-        for (const preview of plan.composition.previews) {
-          logger.list(`${preview.action.padEnd(9)} ${preview.path}`);
         }
 
         if (plan.composition.policy.skipped.length > 0) {
@@ -90,7 +85,12 @@ export function registerAuditCommand(program: Command): void {
           }
         }
 
-        logger.info("No files were written by audit --apply in Phase 8.");
+        // Actually write files
+        logger.info("Applying setup:");
+        const results = await writeActions(cwd, plan.composition.actions);
+        for (const result of results) {
+          logger.list(`${result.action.padEnd(9)} ${result.path}`);
+        }
       }
     });
 }
