@@ -1,0 +1,13 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugin": [],
+  "agent": [
+    "./.opencode/agents/brainstorm.md",
+    "./.opencode/agents/engineer.md",
+    "./.opencode/agents/designer.md",
+    "./.opencode/agents/research-auditor.md"
+  ],
+  "skills": {
+    "paths": ["./.agents/skills"]
+  }
+}

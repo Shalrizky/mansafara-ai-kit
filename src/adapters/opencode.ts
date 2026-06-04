@@ -28,6 +28,12 @@ export function createOpenCodeActions(options: AdapterOptions): GeneratedFileAct
       path: ".opencode/plugins/.gitkeep",
       content: "",
       description: "OpenCode plugins directory"
+    },
+    {
+      target: "opencode",
+      path: ".opencode/package.json",
+      content: "{\n  \"name\": \"opencode-plugins\",\n  \"version\": \"1.0.0\",\n  \"private\": true\n}\n",
+      description: "OpenCode plugins package.json"
     }
   ];
 }

@@ -10,6 +10,9 @@ export const superpowersPack: PackDefinition<"superpowers"> = {
   enhances: ["brainstorm", "engineer"],
   source: { repo: "obra/superpowers", type: "github" },
   install: {
+    shared: [
+      { method: "npx-skill", repo: "obra/superpowers" }
+    ],
     opencode: [
       { method: "opencode-plugin", pluginSpec: "superpowers@git+https://github.com/obra/superpowers.git" }
     ]

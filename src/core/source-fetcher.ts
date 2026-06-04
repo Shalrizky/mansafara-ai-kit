@@ -102,7 +102,7 @@ async function executeStep(
       case "npx-skill":
         return await runNpxSkillAdd(step, cwd, target, scope);
       case "opencode-plugin":
-        return await addOpenCodePlugin(step, cwd);
+        return await addOpenCodePlugin(step, cwd, scope);
       case "binary-install":
         return await runBinaryInstall(step);
       case "npm-global":
@@ -270,70 +270,30 @@ function relativeProjectPath(cwd: string, path: string): string {
  */
 async function addOpenCodePlugin(
   step: Extract<TargetInstallStep, { method: "opencode-plugin" }>,
-  cwd: string
+  cwd: string,
+  scope: "global" | "project"
 ): Promise<InstallStepResult> {
   const openCodeDir = resolve(cwd, ".opencode");
-  const configPath = join(openCodeDir, "opencode.json");
-  const packagePath = join(openCodeDir, "package.json");
-  const packageLockPath = join(openCodeDir, "package-lock.json");
-  const configBackup = await readOptionalFile(configPath);
-  const packageBackup = await readOptionalFile(packagePath);
-  const packageLockBackup = await readOptionalFile(packageLockPath);
-
   await fs.ensureDir(openCodeDir);
 
   try {
-    if (!(await fs.pathExists(configPath))) {
-      const content = JSON.stringify({ plugin: [step.pluginSpec] }, null, 2) + "\n";
-      await fs.writeFile(configPath, content, "utf8");
-      await installOpenCodePluginPackage(openCodeDir, step.pluginSpec);
-      const verification = await verifyOpenCodePluginInstall(openCodeDir, step);
-      if (!verification.success) {
-        throw new Error(verification.error);
-      }
-      return { step, success: true, output: verification.output };
+    const args = ["plugin", step.pluginSpec];
+    if (scope === "global") {
+      args.push("-g");
     }
 
-    // Read existing config, strip JSONC comments, parse, add plugin, write back
-    let rawContent = await fs.readFile(configPath, "utf8");
-    let config: Record<string, any>;
-    try {
-      // Strip single-line comments for JSONC
-      const jsonContent = rawContent.replace(/^\s*\/\/.*$/gm, "");
-      config = JSON.parse(jsonContent);
-    } catch {
-      return {
-        step,
-        success: false,
-        error: `Could not parse ${configPath}. Manually add "${step.pluginSpec}" to the "plugin" array.`
-      };
+    const { stdout, stderr } = await execa("opencode", args, {
+      cwd,
+      reject: false
+    });
+
+    if (stderr && stderr.includes("error")) {
+      return { step, success: false, error: stderr };
     }
 
-    // Add to plugin array
-    if (!Array.isArray(config.plugin)) {
-      config.plugin = [];
-    }
-    if (!config.plugin.includes(step.pluginSpec)) {
-      config.plugin.push(step.pluginSpec);
-    }
-
-    await fs.writeFile(configPath, JSON.stringify(config, null, 2) + "\n", "utf8");
-    await installOpenCodePluginPackage(openCodeDir, step.pluginSpec);
-    const verification = await verifyOpenCodePluginInstall(openCodeDir, step);
-    if (!verification.success) {
-      throw new Error(verification.error);
-    }
-    return { step, success: true, output: verification.output };
+    return { step, success: true, output: stdout };
   } catch (err: any) {
-    await restoreOptionalFile(configPath, configBackup);
-    await restoreOptionalFile(packagePath, packageBackup);
-    await restoreOptionalFile(packageLockPath, packageLockBackup);
-
-    return {
-      step,
-      success: false,
-      error: err.shortMessage ?? err.message ?? `Failed to install OpenCode plugin ${step.pluginSpec}`
-    };
+    return { step, success: false, error: err.message };
   }
 }
 

@@ -338,6 +338,10 @@ async function promptForTargetWrites(
   const detected = resolveTargetWritePolicy(cwd);
 
   if (!explicitTarget && !detected.opencode && !detected.codex) {
+    if (yes) {
+      return resolveTargetWritePolicy(cwd, "both");
+    }
+
     const choice = await p.select({
       message: "No OpenCode or Codex setup folder was found. Create minimal target files for this pack?",
       options: [
