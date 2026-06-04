@@ -1,0 +1,10 @@
+{
+  "dependencies": {
+    "react": "latest",
+    "react-helmet": "latest"
+  },
+  "devDependencies": {
+    "vite": "latest",
+    "typescript": "latest"
+  }
+}

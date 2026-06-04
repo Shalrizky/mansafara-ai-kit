@@ -1,0 +1,11 @@
+{
+  "dependencies": {
+    "next": "latest",
+    "react": "latest",
+    "@prisma/client": "latest"
+  },
+  "devDependencies": {
+    "prisma": "latest",
+    "typescript": "latest"
+  }
+}

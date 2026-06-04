@@ -1,0 +1,45 @@
+{
+  "name": "@mansafara/ai-kit",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "AI stack package manager for OpenCode, Codex, RTK, Caveman, and reusable agent skills.",
+  "bin": {
+    "mansafara": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "dev": "tsx src/cli.ts",
+    "build": "tsdown",
+    "test": "vitest",
+    "test:run": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "docs:dev": "vitepress dev docs",
+    "docs:build": "vitepress build docs",
+    "docs:preview": "vitepress preview docs"
+  },
+  "dependencies": {
+    "@clack/prompts": "latest",
+    "commander": "latest",
+    "execa": "latest",
+    "fast-glob": "latest",
+    "fs-extra": "latest",
+    "picocolors": "latest",
+    "zod": "latest"
+  },
+  "devDependencies": {
+    "@types/fs-extra": "latest",
+    "@types/node": "latest",
+    "tsdown": "latest",
+    "tsx": "latest",
+    "typescript": "latest",
+    "vitepress": "latest",
+    "vitest": "3.2.4"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "packageManager": "pnpm@10.12.1"
+}

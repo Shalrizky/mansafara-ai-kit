@@ -1,0 +1,10 @@
+{
+  "dependencies": {
+    "react": "latest",
+    "@radix-ui/react-dialog": "latest"
+  },
+  "devDependencies": {
+    "vite": "latest",
+    "typescript": "latest"
+  }
+}

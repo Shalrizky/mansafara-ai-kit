@@ -1,0 +1,44 @@
+:root {
+  --vp-c-brand-1: #7dd3fc;
+  --vp-c-brand-2: #38bdf8;
+  --vp-c-brand-3: #0284c7;
+  --vp-c-bg: #09090b;
+  --vp-c-bg-alt: #111113;
+  --vp-c-bg-elv: #18181b;
+  --vp-c-bg-soft: #18181b;
+  --vp-c-text-1: #f4f4f5;
+  --vp-c-text-2: #d4d4d8;
+  --vp-c-text-3: #a1a1aa;
+  --vp-c-divider: #27272a;
+  --vp-home-hero-name-color: #7dd3fc;
+  --vp-home-hero-image-background-image: linear-gradient(135deg, #0f766e 0%, #1d4ed8 55%, #7c3aed 100%);
+  --vp-home-hero-image-filter: blur(72px);
+  color-scheme: dark;
+}
+
+.VPNavBar,
+.VPSidebar {
+  background-color: rgba(9, 9, 11, 0.86) !important;
+  backdrop-filter: blur(16px);
+}
+
+.VPDoc h1,
+.VPDoc h2 {
+  letter-spacing: 0;
+}
+
+.VPDoc table {
+  display: table;
+  width: 100%;
+}
+
+.VPDoc th {
+  background: #18181b;
+}
+
+.custom-block.tip,
+.custom-block.warning,
+.custom-block.danger,
+.custom-block.info {
+  border-radius: 8px;
+}
