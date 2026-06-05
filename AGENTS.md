@@ -1,10 +1,5 @@
-<!-- mansafara:start project-base -->
-# Mansafara Project Setup
+<!-- mansafara:caveman:start -->
+### Caveman Guidance
 
-Scope: project
-Target: opencode
-
-Use the generated skills and target-specific agents as lightweight workflow helpers.
-Keep setup safe by default: do not enable hooks, plugins, installers, or network actions without explicit approval.
-Prefer native upstream behavior for RTK and Caveman; do not reimplement their engines.
-<!-- mansafara:end project-base -->
+Caveman is an upstream native/token-reduction style integration. Use its official installer or skill commands only after explicit approval; do not reimplement Caveman behavior.
+<!-- mansafara:caveman:end -->

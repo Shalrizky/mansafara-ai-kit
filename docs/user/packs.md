@@ -1,55 +1,52 @@
-# Packs Overview
+# Packs
 
-Packs are reusable capabilities that Mansafara can represent in config, lockfiles, generated skills, and target adapters.
+Mansafara v1 supports four packs:
 
-## Pack Types
+| Pack | Type | Scope | Source |
+|---|---|---|---|
+| **Superpowers** | Project skill | Project only | [obra/superpowers](https://github.com/obra/superpowers) |
+| **Hallmark** | Project skill | Project only | [nutlope/hallmark](https://github.com/nutlope/hallmark) |
+| **RTK** | Token reducer | Project + Global | [rtk-ai/rtk](https://github.com/rtk-ai/rtk) |
+| **Caveman** | Token reducer | Project + Global | [JuliusBrussee/caveman](https://github.com/JuliusBrussee/caveman) |
 
-| Type | Meaning |
-| --- | --- |
-| `skill` | Can generate safe `.agents/skills/<pack>/SKILL.md` files. |
-| `audit-tool` | A safe project-understanding skill style. |
-| `native-source-skill` | Native/source-first behavior with safe fallback skills. |
-| `native-integration` | Native-first integration metadata; Mansafara does not run the installer for you. |
-| `mcp-tool` | Metadata only right now; no MCP config generation. |
+## Project skills (Superpowers, Hallmark)
 
-## Current Packs
+Both are installed by **fetching their real upstream content** into the project's shared skill root:
 
-- [RTK](/user/packs/rtk)
-- [Caveman](/user/packs/caveman)
-- [Hallmark](/user/packs/hallmark)
-- [Taste Skill](/user/packs/taste-skill)
-- [Superpowers](/user/packs/superpowers)
-- [ECC](/user/packs/ecc)
-- [CodeGraph](/user/packs/codegraph)
-- [Understand Anything](/user/packs/understand-anything)
-
-## How Packs Become Skills
-
-Project-scope skill packs generate files under `.agents/skills/<pack>/SKILL.md`.
-
-```bash
-mansafara add hallmark --scope project
-mansafara add taste-skill --scope project
-mansafara add understand-anything --scope project
+```txt
+.agents/skills/<skill-name>/
 ```
 
-Supported project-scope add commands can write config, lockfile, and safe skill files when run without `--dry-run`.
+Both OpenCode and Codex read from there.
 
-Global-scope native setup is different. `add rtk` and `add caveman` can attempt selected upstream install routes for the current project, while global commands stay descriptive.
+- [Superpowers details](/user/superpowers)
+- [Hallmark details](/user/hallmark)
 
-## Current Generated Skill List
+## Token reducers (RTK, Caveman)
 
-| Skill | Source | Path |
-| --- | --- | --- |
-| Code Review | shared adapter | `.agents/skills/code-review/SKILL.md` |
-| Update Docs | shared adapter | `.agents/skills/update-docs/SKILL.md` |
-| RTK Token Optimizer | project-scope RTK fallback | `.agents/skills/rtk-token-optimizer/SKILL.md` |
-| Caveman | project-scope Caveman fallback | `.agents/skills/caveman/SKILL.md` |
-| Hallmark | pack | `.agents/skills/hallmark/SKILL.md` |
-| Taste Skill | pack | `.agents/skills/taste-skill/SKILL.md` |
-| Superpowers | pack | `.agents/skills/superpowers/SKILL.md` |
-| ECC | pack | `.agents/skills/ecc/SKILL.md` |
-| Understand Anything | pack | `.agents/skills/understand-anything/SKILL.md` |
-| Audit-recommended skills | audit composer | `.agents/skills/<recommendation>/SKILL.md` |
+Native upstream tools that work alongside your AI tools. Each can be configured per project, globally, or both.
 
-Audit-recommended skills may include `typescript-quality`, `frontend-ui`, `shadcn-radix-ui`, `seo-metadata`, `db-migration`, and `api-contract` when matching project signals are detected.
+- [RTK details](/user/rtk)
+- [Caveman details](/user/caveman)
+
+## Selection in `mansa init`
+
+```bash
+# All four
+mansa init --target both --packs superpowers,hallmark --token-reducers rtk,caveman --yes
+
+# Skills only, no token reducers
+mansa init --target both --packs superpowers,hallmark --skip-token-reducer --yes
+
+# Just one skill
+mansa init --target opencode --packs hallmark --skip-token-reducer --yes
+```
+
+## Add later
+
+```bash
+mansa add superpowers --target opencode
+mansa add hallmark --target both
+mansa add rtk
+mansa add caveman --target opencode
+```

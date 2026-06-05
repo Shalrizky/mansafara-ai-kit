@@ -1,112 +1,61 @@
-import type { PackDefinition } from "./types.js";
+import type { Operation } from "../core/types.js";
+import type { MansaTarget } from "../core/types.js";
 
-export type CavemanMode = "passive" | "project-on" | "default-on";
-export type CavemanScope = "global" | "project";
-
-export type CavemanPackDefinition = PackDefinition<"caveman"> & {
-  defaultMode: "passive";
-  modes: CavemanMode[];
+export type CavemanScopeOptions = {
+  scope?: Array<"global" | "project">;
 };
 
-export type CavemanStatus = {
-  pack: "caveman";
-  scope: "global";
-  mode: "passive";
-  sourceFirst: true;
-  generatedMarkerDetected: false;
-  message: string;
-};
+/**
+ * Caveman operations.
+ *
+ * Caveman's official installer auto-detects ALL agents on the machine and
+ * installs for each one. It is NOT tool-specific — one install covers
+ * OpenCode, Codex, Claude Code, Cursor, etc.
+ *
+ * On Windows: irm .../install.ps1 | iex
+ * On macOS/Linux: curl .../install.sh | bash
+ *
+ * Mansafara runs the upstream installer directly.
+ */
+export function createCavemanOperations(
+  _targets: MansaTarget[] = ["opencode", "codex"],
+  _options: CavemanScopeOptions = {}
+): Operation[] {
+  const isWindows = process.platform === "win32";
 
-export type CavemanEnablePlan = {
-  pack: "caveman";
-  scope: CavemanScope;
-  mode: CavemanMode;
-  sourceFirstActions: string[];
-};
+  const operations: Operation[] = [
+    {
+      type: "patchManagedBlock",
+      path: "AGENTS.md",
+      start: "<!-- mansafara:caveman:start -->",
+      end: "<!-- mansafara:caveman:end -->",
+      content: [
+        "### Caveman Guidance",
+        "",
+        "Caveman is an upstream native/token-reduction style integration. Use its official installer or skill commands only after explicit approval; do not reimplement Caveman behavior."
+      ].join("\n"),
+      owner: { kind: "tokenReducer", tokenReducer: "caveman" },
+      description: "Caveman AGENTS.md guidance"
+    },
+    {
+      type: "nativeCommand",
+      command: isWindows ? "powershell" : "bash",
+      args: isWindows
+        ? [
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-Command",
+            // Download to a temp file then run as a script file. Running via
+            // `iex` fails because install.ps1 uses a $Args variable that
+            // conflicts with PowerShell's automatic $args.
+            "$tmp=[IO.Path]::GetTempFileName()+'.ps1'; Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/JuliusBrussee/caveman/main/install.ps1' -OutFile $tmp -UseBasicParsing; & $tmp; Remove-Item $tmp -Force"
+          ]
+        : ["-c", "curl -fsSL https://raw.githubusercontent.com/JuliusBrussee/caveman/main/install.sh | bash"],
+      requiresApproval: true,
+      description: "Caveman official installer (auto-detects all agents on this machine)"
+    }
+  ];
 
-export type CavemanDisablePlan = {
-  pack: "caveman";
-  scope: CavemanScope;
-  message: string;
-};
-
-export const cavemanPack: CavemanPackDefinition = {
-  name: "caveman",
-  defaultScope: "global",
-  defaultMode: "passive",
-  type: "native-source-skill",
-  targets: ["shared", "opencode", "codex"],
-  risk: "safe",
-  capabilities: ["response-style", "source-first-skill", "global-passive-default"],
-  modes: ["passive", "project-on", "default-on"],
-  source: { repo: "JuliusBrussee/caveman", type: "github" },
-  install: {
-    opencode: [
-      {
-        method: "run-command",
-        command: "npx",
-        args: ["-y", "github:JuliusBrussee/caveman", "--", "--only", "opencode"],
-        description: "Install Caveman for OpenCode"
-      }
-    ],
-    codex: [
-      {
-        method: "run-command",
-        command: "npx",
-        args: ["-y", "skills", "add", "JuliusBrussee/caveman", "-a", "codex"],
-        description: "Install Caveman for Codex"
-      }
-    ]
-  },
-  installInstructions: {
-    skillContent: `# Caveman
-
-Use Caveman as a source-first response style skill.
-Do not rewrite Caveman logic — use the upstream skill from JuliusBrussee/caveman.
-Source: https://github.com/JuliusBrussee/caveman
-`,
-    agentUpdates: [
-      {
-        agent: "engineer",
-        instruction: "Caveman response-style skill is active. Use terse, high-density output. Do not rewrite Caveman logic."
-      },
-      {
-        agent: "brainstorm",
-        instruction: "Caveman response-style skill is active. Keep explorations concise and direct."
-      }
-    ],
-    agentsMdRouting: "Caveman provides token-efficient response style. Use upstream skill from JuliusBrussee/caveman."
-  }
-};
-
-export function getCavemanStatus(): CavemanStatus {
-  return {
-    pack: "caveman",
-    scope: "global",
-    mode: "passive",
-    sourceFirst: true,
-    generatedMarkerDetected: false,
-    message: "Caveman defaults to global passive mode. Use `mansafara caveman enable` to activate."
-  };
-}
-
-export function createCavemanEnablePlan(scope: CavemanScope, mode: CavemanMode = "passive"): CavemanEnablePlan {
-  return {
-    pack: "caveman",
-    scope,
-    mode,
-    sourceFirstActions: [
-      "Install Caveman skill via `npx -y skills add JuliusBrussee/caveman`.",
-      "Install skill-only passive behavior by default.",
-      "Patch global or project AGENTS.md with lockfile tracking when applied."
-    ]
-  };
-}
-
-export function createCavemanDisablePlan(scope: CavemanScope): CavemanDisablePlan {
-  return {
-    pack: "caveman",
-    scope,
-    message: "Caveman disabled. Managed files and AGENTS.md blocks were not removed; use `mansafara remove caveman` to fully uninstall."
-  };
+  return operations;
 }

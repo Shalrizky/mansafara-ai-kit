@@ -3,30 +3,59 @@ layout: home
 
 hero:
   name: Mansafara AI Kit
-  text: Safe AI coding-agent setup for real projects.
-  tagline: Configure OpenCode, Codex, RTK, Caveman, and reusable project skills with previews, managed files, and lockfile-backed project writes.
+  text: Safe setup for OpenCode + Codex
+  tagline: One interactive CLI. Shared project skills in .agents/skills. RTK and Caveman token reducers. Nothing changes until you confirm the plan.
   actions:
     - theme: brand
-      text: User Docs
-      link: /user/getting-started
+      text: Quickstart
+      link: /user/quickstart
     - theme: alt
-      text: Developer Docs
-      link: /developer/architecture
+      text: Commands
+      link: /user/commands
+    - theme: alt
+      text: View on GitHub
+      link: https://github.com/Shalrizky/mansafara-ai-kit
 
 features:
-  - title: User docs
-    details: Learn every command, dry-run mode, setup path, pack, target adapter, and generated file.
-  - title: Developer docs
-    details: Understand the CLI architecture, writer safety model, pack modules, adapters, tests, and docs maintenance flow.
-  - title: Safe by default
-    details: Audit apply is preview-only, global writes are deferred, risky integrations stay blocked, and project writes use managed lockfiles.
+  - title: Interactive by default
+    details: mansa init scans your environment, detects existing setup, and asks before writing. Every duplicate gets a choice. No silent overwrites.
+  - title: Shared skills, one source
+    details: OpenCode and Codex both read skills from .agents/skills. Superpowers and Hallmark are installed from their real upstream repositories.
+  - title: Token reducers, project or global
+    details: RTK and Caveman can be configured per project or globally. Native installers run first, then Mansafara tracks the result in a lockfile.
+  - title: Reversible and tracked
+    details: Every generated file is recorded in mansa.lock.json with a checksum. Remove only deletes what Mansafara owns.
 ---
 
-## Documentation Map
+## What it does
 
-Mansafara has two documentation tracks:
+Mansafara turns a fresh project into a working OpenCode and/or Codex setup:
 
-- **User docs** are for people using the CLI to prepare AI coding-agent setup for a project.
-- **Developer docs** are for people changing this package, adding packs, updating commands, or maintaining generated behavior.
+```bash
+mansa init
+```
 
-Start with [Getting Started](/user/getting-started) if you want to use Mansafara. Start with [Architecture](/developer/architecture) if you want to work on the package.
+This walks you through:
+
+1. **Environment scan** — node, npm, npx, git, opencode, codex, cargo, rtk
+2. **Token reducers** — RTK and/or Caveman, with project/global/both scope
+3. **AI targets** — OpenCode, Codex, or both
+4. **Packs** — Superpowers and Hallmark, fetched from source
+5. **Plan preview** — a summary of every create/update/skip
+6. **Confirmation** — nothing is written until you say yes
+7. **Apply** — native installers first, then tracked file writes
+
+## The canonical layout
+
+```txt
+project/
+├─ AGENTS.md              # managed block describes the setup
+├─ mansa.config.json      # your intent
+├─ mansa.lock.json        # every managed file + checksum
+├─ opencode.json          # OpenCode config (root, with plugin entries)
+├─ .opencode/             # agents, commands, plugins, tools
+├─ .codex/                # config.toml, agents, plugins
+└─ .agents/skills/        # shared skills for BOTH tools
+```
+
+See [Project structure](/user/structure) for the full tree.

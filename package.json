@@ -2,8 +2,9 @@
   "name": "@mansafara/ai-kit",
   "version": "0.1.0",
   "type": "module",
-  "description": "AI stack package manager for OpenCode, Codex, RTK, Caveman, and reusable agent skills.",
+  "description": "Safe setup CLI for OpenCode, Codex, RTK, Caveman, Superpowers, Hallmark, and shared agent skills.",
   "bin": {
+    "mansa": "./dist/cli.js",
     "mansafara": "./dist/cli.js"
   },
   "files": [

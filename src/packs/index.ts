@@ -1,45 +1,51 @@
-import { cavemanPack } from "./caveman.js";
-import { codegraphPack } from "./codegraph.js";
-import { eccPack } from "./ecc.js";
-import { hallmarkPack } from "./hallmark.js";
-import { rtkPack } from "./rtk.js";
-import { superpowersPack } from "./superpowers.js";
-import { tasteSkillPack } from "./taste-skill.js";
-import type { PackDefinition } from "./types.js";
-import { understandAnythingPack } from "./understand-anything.js";
+import type { MansaPackId, MansaTarget, Operation } from "../core/types.js";
+import { createCavemanOperations, type CavemanScopeOptions } from "./caveman.js";
+import { createHallmarkOperations, createHallmarkOperationsSync } from "./hallmark.js";
+import { createRtkOperations, type RtkScopeOptions } from "./rtk.js";
+import { createSuperpowersOperations, createSuperpowersOperationsSync } from "./superpowers.js";
 
-export type PackName =
-  | "rtk"
-  | "caveman"
-  | "hallmark"
-  | "taste-skill"
-  | "superpowers"
-  | "ecc"
-  | "codegraph"
-  | "understand-anything";
+export const packIds = ["rtk", "caveman", "superpowers", "hallmark"] as const satisfies readonly MansaPackId[];
 
-export type RegistryPackDefinition = PackDefinition & {
-  name: PackName;
+export type ReducerScopeOptions = {
+  rtk?: RtkScopeOptions;
+  caveman?: CavemanScopeOptions;
 };
 
-export const packRegistry = {
-  rtk: rtkPack,
-  caveman: cavemanPack,
-  hallmark: hallmarkPack,
-  "taste-skill": tasteSkillPack,
-  superpowers: superpowersPack,
-  ecc: eccPack,
-  codegraph: codegraphPack,
-  "understand-anything": understandAnythingPack
-} satisfies Record<PackName, RegistryPackDefinition>;
+export function isMansaPackId(value: string): value is MansaPackId {
+  return (packIds as readonly string[]).includes(value);
+}
 
-export {
-  cavemanPack,
-  codegraphPack,
-  eccPack,
-  hallmarkPack,
-  rtkPack,
-  superpowersPack,
-  tasteSkillPack,
-  understandAnythingPack
-};
+export function createPackOperationsSync(
+  pack: MansaPackId,
+  targets: MansaTarget[] = ["opencode", "codex"],
+  scope: ReducerScopeOptions = {}
+): Operation[] {
+  switch (pack) {
+    case "rtk":
+      return createRtkOperations(scope.rtk);
+    case "caveman":
+      return createCavemanOperations(targets, scope.caveman);
+    case "superpowers":
+      return createSuperpowersOperationsSync({ targets });
+    case "hallmark":
+      return createHallmarkOperationsSync();
+  }
+}
+
+export async function createPackOperationsAsync(
+  pack: MansaPackId,
+  rootDir: string,
+  targets: MansaTarget[] = ["opencode", "codex"],
+  scope: ReducerScopeOptions = {}
+): Promise<Operation[]> {
+  switch (pack) {
+    case "rtk":
+      return createRtkOperations(scope.rtk);
+    case "caveman":
+      return createCavemanOperations(targets, scope.caveman);
+    case "superpowers":
+      return createSuperpowersOperations(rootDir, { targets });
+    case "hallmark":
+      return createHallmarkOperations(rootDir, { targets });
+  }
+}

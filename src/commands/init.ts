@@ -1,625 +1,335 @@
 import { Command, Option } from "commander";
 import * as p from "@clack/prompts";
-import { existsSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
-import pc from "picocolors";
-import { createCodexActions } from "../adapters/codex.js";
-import { createGlobalSetupActions, previewGlobalSetupActions, writeGlobalSetupActions } from "../adapters/global.js";
-import { createOpenCodeActions } from "../adapters/opencode.js";
-import { createSharedActions, type AdapterOptions } from "../adapters/shared.js";
-import { detectProject } from "../audit/detect-project.js";
-import { recommendProject } from "../audit/recommend.js";
-import { createHybridCompositionPlan } from "../compose/hybrid-composer.js";
-import { createDefaultConfig, readProjectConfig, serializeConfig, type ActiveTarget, type AiStackConfig, type PackConfig, type ProjectScope } from "../core/config.js";
-import { createEmptyLockfile, serializeLockfile, upsertManagedFile } from "../core/lockfile.js";
-import { createPackInstallActions, resolveConsentedInstallSteps, runPackSourceInstalls, type TargetWritePolicy } from "../core/pack-installer.js";
-import { resolvePack, isPackName } from "../core/registry.js";
-import { previewWriteActions, writeActions, type WriteAction, type WritePreview } from "../core/writer.js";
-import { createNewProjectProfilePlan, type InitPreset, type NewProjectProfilePlan } from "../init/profiles.js";
-import { runInitWizard, type WizardResult } from "../init/wizard.js";
-import { logger } from "../utils/logger.js";
+import { createSetupPlan, createSetupPlanAsync, type BuildPlanOptions } from "../core/planner.js";
+import { applyOperationPlan, migrateLegacyState, previewOperationPlan, type FileChange } from "../core/operations.js";
+import { detectLegacyState } from "../core/config.js";
+import { scanEnvironment, detectExistingSetup } from "../core/detect.js";
+import { detectRtkState, detectCavemanState } from "../core/reducer-detect.js";
+import type { MansaPackId, MansaTargetSelection, TokenReducerId } from "../core/types.js";
+import { isMansaPackId } from "../packs/index.js";
+import { logger, symbols, printBanner } from "../utils/logger.js";
+import { printJson, resolveCommandCwd, shouldSkipInstall, type CommonWriteOptions } from "../core/cli-options.js";
+import {
+  confirmNativeCommand,
+  promptConflict,
+  promptExistingSetup,
+  promptNativeFailure,
+  promptPacks,
+  promptRtkInstall,
+  promptTarget,
+  promptTokenReducers
+} from "../core/prompts.js";
 
-export type InitOptions = {
-  dryRun?: boolean;
-  scope?: "global" | "project" | "both";
-  target?: "opencode" | "codex" | "both";
-  new?: boolean;
-  profile?: string;
-  preset?: InitPreset;
-  yes?: boolean;
-  force?: boolean;
+export type InitOptions = BuildPlanOptions & CommonWriteOptions & {
+  migrateLegacy?: boolean;
+  packs?: MansaPackId[];
+  tokenReducers?: TokenReducerId[];
 };
 
-export function createInitWriteActions(options: InitOptions = {}) {
-  const adapterOptions: AdapterOptions = {
-    scope: options.scope ?? "both",
-    target: options.target ?? "both"
-  };
-  const actions = [...createSharedActions(adapterOptions)];
-
-  if (adapterOptions.target === "opencode" || adapterOptions.target === "both") {
-    actions.push(...createOpenCodeActions(adapterOptions));
-  }
-
-  if (adapterOptions.target === "codex" || adapterOptions.target === "both") {
-    actions.push(...createCodexActions(adapterOptions));
-  }
-
-  return actions;
+export function createInitPlan(options: InitOptions = {}) {
+  return createSetupPlan(options);
 }
 
-export async function createGlobalInitPlan(options: InitOptions = {}, homeDir = homedir()): Promise<{
-  actions: WriteAction[];
-  previews: WritePreview[];
-}> {
-  const actions = createGlobalSetupActions({ target: options.target ?? "both" });
-
-  return {
-    actions,
-    previews: await previewGlobalSetupActions(homeDir, actions)
-  };
-}
-
-async function createInitPlan(options: InitOptions, cwd: string): Promise<{
-  config: AiStackConfig;
-  actions: WriteAction[];
-  previews: WritePreview[];
-}> {
-  const target = options.target ?? "both";
-  const scope = options.scope ?? "both";
-  const generatedActions = createInitWriteActions(options);
-
-  const config: AiStackConfig = {
-    ...createDefaultConfig(),
-    targets: target === "both" ? ["opencode", "codex"] : [target],
-    activeTarget: target,
-    scope,
-    projectMode: "existing"
-  };
-
-  const lockfile = generatedActions.reduce(
-    (current, action) =>
-      upsertManagedFile(current, { path: action.path, pack: inferPackForAction(action.path), scope: "project" }, action.content),
-    createEmptyLockfile()
-  );
-
-  const actions: WriteAction[] = dedupeActions([
-    { path: "ai-stack.config.json", content: serializeConfig(config), description: "Mansafara project config" },
-    { path: "ai-stack.lock.json", content: serializeLockfile(lockfile), description: "Mansafara project lockfile" },
-    ...generatedActions
-  ]);
-
-  return {
-    config,
-    actions,
-    previews: await previewWriteActions(cwd, actions)
-  };
-}
-
-async function createInitWithAuditPlan(options: InitOptions, cwd: string): Promise<{
-  config: AiStackConfig;
-  actions: WriteAction[];
-  previews: WritePreview[];
-}> {
-  const target = options.target ?? "both";
-  const scope = options.scope ?? "both";
-
-  const audit = await detectProject(cwd);
-  const recommendation = recommendProject(audit);
-
-  const config: AiStackConfig = {
-    ...createDefaultConfig(),
-    targets: target === "both" ? ["opencode", "codex"] : [target],
-    activeTarget: target,
-    scope,
-    projectMode: "existing"
-  };
-
-  const composition = await createHybridCompositionPlan({
-    audit,
-    recommendation,
-    config,
-    cwd
-  });
-
-  return {
-    config,
-    actions: composition.actions,
-    previews: composition.previews
-  };
-}
-
-async function createInitWithPacksPlan(
-  options: InitOptions,
-  packNames: string[],
-  cwd: string
-): Promise<{
-  config: AiStackConfig;
-  actions: WriteAction[];
-  previews: WritePreview[];
-}> {
-  const target = options.target ?? "both";
-  const scope = options.scope ?? "both";
-  const generatedActions: WriteAction[] = [...createInitWriteActions(options)];
-
-  // Install selected packs
-  const context = { target, scope: scope === "both" ? "project" : scope, cwd } as const;
-  for (const packName of packNames) {
-    if (isPackName(packName)) {
-      const pack = resolvePack(packName);
-      const writePolicy = targetToWritePolicy(target);
-      const packActions = await createPackInstallActions(pack, {
-        target,
-        scope: context.scope,
-        cwd,
-        allowTargetWrites: writePolicy,
-        writeBundledSkillFallback: resolveConsentedInstallSteps(pack, writePolicy).length === 0
-      });
-      generatedActions.push(...packActions);
-    }
-  }
-
-  const config: AiStackConfig = {
-    ...createDefaultConfig(),
-    targets: target === "both" ? ["opencode", "codex"] : [target],
-    activeTarget: target,
-    scope,
-    projectMode: "existing",
-    packs: Object.fromEntries(
-      packNames
-        .filter(isPackName)
-        .map((name) => [name, { enabled: true, scope: "project", mode: "skill" } satisfies PackConfig])
-    )
-  };
-
-  const lockfile = generatedActions.reduce(
-    (current, action) =>
-      upsertManagedFile(current, { path: action.path, pack: inferPackForAction(action.path), scope: "project" }, action.content),
-    createEmptyLockfile()
-  );
-
-  const actions: WriteAction[] = dedupeActions([
-    { path: "ai-stack.config.json", content: serializeConfig(config), description: "Mansafara project config" },
-    { path: "ai-stack.lock.json", content: serializeLockfile(lockfile), description: "Mansafara project lockfile" },
-    ...generatedActions
-  ]);
-
-  return {
-    config,
-    actions,
-    previews: await previewWriteActions(cwd, actions)
-  };
+export async function previewInitPlan(rootDir: string, options: InitOptions = {}) {
+  return previewOperationPlan(rootDir, createInitPlan(options));
 }
 
 export function registerInitCommand(program: Command): void {
   program
     .command("init")
-    .description("Initialize Mansafara AI setup for this project.")
-    .option("--dry-run", "Preview generated setup without writing files.")
-    .addOption(new Option("--scope <scope>", "Setup scope.").choices(["global", "project", "both"]).default("both"))
+    .description("Initialize safe Mansafara v1 setup for this project.")
     .addOption(new Option("--target <target>", "Target AI tool.").choices(["opencode", "codex", "both"]).default("both"))
-    .option("--new", "Use new project mode.")
-    .option("--profile <profile>", "Use a new-project profile.")
-    .addOption(new Option("--preset <preset>", "Use an init preset.").choices(["minimal", "recommended", "full"]))
-    .option("--yes", "Accept safe defaults without interactive wizard.")
-    .option("--force", "Re-initialize even if setup already exists.")
-    .action(async (options: InitOptions) => {
-      const cwd = process.cwd();
-
-      // We do not reject early here even if ai-stack.config.json exists.
-      // This allows users to run `mansafara init` to update their setup
-      // or to initialize the global scope without being blocked.
-      const requestedScope = options.scope ?? "both";
-
-      // New project mode
-      if (options.new) {
-        await handleNewProject(options, cwd);
-        return;
-      }
-
-      // Non-interactive mode with --yes
-      if (options.yes) {
-        await handleNonInteractive(options, cwd);
-        return;
-      }
-
-      // Dry-run with defaults (no wizard)
-      if (options.dryRun) {
-        await handleDryRun(options, cwd);
-        return;
-      }
-
-      // Interactive wizard
-      await handleInteractive(options, cwd);
+    .option("--packs <packs>", "Comma-separated v1 packs.", "superpowers,hallmark")
+    .option("--token-reducers <reducers>", "Comma-separated token reducers: rtk,caveman.")
+    .option("--skip-token-reducer", "Do not add RTK or Caveman guidance.")
+    .option("--migrate-legacy", "Back up legacy ai-stack state before writing v1 state.")
+    .option("--cwd <path>", "Run against a specific project directory.")
+    .option("--dry-run", "Preview without writing files or running installers.")
+    .option("--yes", "Accept safe defaults; unmanaged conflicts still block writes.")
+    .option("--force", "Accepted for future backup-and-replace flow; unmanaged conflicts still block writes in this implementation.")
+    .option("--verbose", "Show validation details.")
+    .option("--json", "Print machine-readable result.")
+    .option("--no-install", "Generate config/files only. Do not run external install commands.")
+    .action(async (options: Record<string, string | boolean>) => {
+      await runInit(options);
     });
 }
 
-async function handleNewProject(options: InitOptions, cwd: string): Promise<void> {
-  const scope = options.scope ?? "project";
+async function runInit(options: Record<string, string | boolean>): Promise<void> {
+  const cwd = resolveCommandCwd(typeof options.cwd === "string" ? { cwd: options.cwd } : {});
+  const interactive = !options.yes && !options.dryRun && !options.json;
 
-  if (scope === "global") {
-    logger.title("Mansafara init — global");
-    logger.item("Target", options.target ?? "both");
-    const plan = await createGlobalInitPlan(options);
-
-    if (options.dryRun) {
-      printPreviews(plan.previews);
-      logger.info("No files were changed (dry run).");
-      return;
-    }
-
-    if (!options.yes) {
-      logger.info("Global write mode needs confirmation.");
-      logger.info("Run `mansafara init --scope global --target <opencode|codex|both> --yes` to write global tool config.");
-      return;
-    }
-
-    const results = await writeGlobalSetupActions(homedir(), plan.actions);
-    printPreviews(results);
-    logger.info("Global setup complete.");
-    return;
+  // Step 1: Intro
+  if (!options.json) {
+    printBanner();
+  }
+  if (interactive) {
+    p.intro("Setup");
+    logger.info("No files will be changed until you confirm the plan.");
+    logger.info("");
   }
 
-  const plan = await createNewProjectProfilePlan(
-    {
-      scope,
-      target: options.target ?? "both",
-      ...(options.profile ? { profile: options.profile } : {}),
-      ...(options.preset ? { preset: options.preset } : {})
-    },
-    cwd
-  );
-
-  logger.title("Mansafara init — new project");
-  logger.item("Preset", plan.preset);
-  logger.item("Profile", plan.profile ?? "none");
-
-  if (options.dryRun) {
-    printPreviews(plan.previews);
-    logger.info("No files were changed (dry run).");
-    return;
+  // Step 2: Environment scan — detects tools installed on this machine (PATH),
+  // not project config. "found" means the CLI/binary is available globally.
+  const env = await scanEnvironment();
+  if (interactive || options.verbose) {
+    logger.step("Scanning environment (tools installed on this machine)");
+    for (const [tool, path] of Object.entries(env)) {
+      if (path) logger.success(`${tool}: available`);
+      else if (tool === "cargo" || tool === "rtk") logger.warn(`${tool}: not installed`);
+      else logger.info(`  ${tool}: not installed`);
+    }
+    logger.info("");
   }
 
-  const installed = await runSourceInstallsForPackNames(plan.packs, options.target ?? "both", "project", cwd);
-  if (!installed) {
-    logger.error("Init aborted because a selected pack could not be installed from its upstream source. No Mansafara files were written.");
+  // Step 3: Existing setup detection (this project only)
+  const existing = await detectExistingSetup(cwd);
+  if (interactive && (existing.hasConfig || existing.hasLockfile)) {
+    logger.step("Existing Mansafara setup found in this project");
+    if (existing.hasOpenCode) logger.success("OpenCode config detected in project");
+    if (existing.hasCodex) logger.success("Codex config detected in project");
+    if (existing.hasAgentsSkills) logger.success(".agents/skills/ found in project");
+    logger.info("");
+
+    const action = await promptExistingSetup();
+    if (!action || action === "cancel") {
+      logger.info("Setup cancelled. No files changed.");
+      return;
+    }
+    if (action === "validate") {
+      logger.info("Run: mansa doctor");
+      return;
+    }
+  }
+
+  // Step 4: Legacy detection
+  const legacy = await detectLegacyState(cwd);
+  if ((legacy.config || legacy.lock) && !options.yes && !options.migrateLegacy) {
+    logger.warn("Legacy ai-stack state found. Re-run with --migrate-legacy or --yes to skip.");
     process.exitCode = 1;
     return;
   }
 
-  const results = await writeActions(cwd, plan.actions);
-  printPreviews(results);
-  logger.info("New project setup complete.");
-}
+  // Step 5: Token reducer selection
+  // RTK and Caveman are global-only tools (per upstream docs):
+  //   - RTK installs hooks to ~/.claude/ (Claude Code) — global
+  //   - Caveman plugin installs to ~/.config/opencode/ — global
+  // No project/global scope prompt: scope is always implicitly global for
+  // installers, while AGENTS.md guidance is always tracked in this project.
+  let tokenReducers: TokenReducerId[] = [];
+  const rtkScope: Array<"global" | "project"> = ["global"];
+  const cavemanScope: Array<"global" | "project"> = ["global"];
+  let skipReducers = Boolean(options.skipTokenReducer);
 
-async function handleNonInteractive(options: InitOptions, cwd: string): Promise<void> {
-  logger.title("Mansafara init");
-  const scope = options.scope ?? "both";
-  logger.item("Scope", scope);
-  logger.item("Target", options.target ?? "both");
+  if (!skipReducers && interactive) {
+    const reducers = await promptTokenReducers();
+    if (reducers === null) { logger.info("Setup cancelled."); return; }
+    tokenReducers = reducers;
 
-  if (scope === "global") {
-    const plan = await createGlobalInitPlan(options);
-    const results = await writeGlobalSetupActions(homedir(), plan.actions);
-    printPreviews(results);
-    logger.info("Global setup complete.");
-    return;
+    if (tokenReducers.includes("rtk")) {
+      logger.info("");
+      logger.info("  RTK installs globally to ~/.claude/ (Claude Code hook).");
+      logger.info("  For OpenCode/Codex: use `rtk <command>` as a wrapper in your terminal.");
+      logger.info("  An AGENTS.md guidance block will be tracked in this project.");
+      logger.info("");
+      const rtkState = await detectRtkState();
+      if (rtkState.binaryFound && rtkState.gainOk) {
+        logger.success("RTK already installed and validated");
+      } else if (rtkState.wrongBinary) {
+        logger.warn("RTK binary found but `rtk gain` failed (wrong package?)");
+      } else if (!rtkState.binaryFound) {
+        const choice = await promptRtkInstall(rtkState.cargoFound);
+        if (choice === "cancel") { logger.info("Setup cancelled."); return; }
+        if (choice === "skip") tokenReducers = tokenReducers.filter((r) => r !== "rtk");
+      }
+    }
+
+    if (tokenReducers.includes("caveman")) {
+      logger.info("");
+      logger.info("  Caveman installs globally to ~/.config/opencode/ (plugin + commands).");
+      logger.info("  For Codex: installs skills into .agents/skills/ in this project.");
+      logger.info("  An AGENTS.md guidance block will be tracked in this project.");
+      logger.info("");
+      const caveState = await detectCavemanState(cwd);
+      const installed: string[] = [];
+      if (caveState.openCodeGlobal) installed.push("OpenCode global");
+      if (caveState.openCodeProject) installed.push("OpenCode project");
+      if (caveState.codexGlobal) installed.push("Codex global");
+      if (caveState.codexProject) installed.push("Codex project");
+      if (installed.length > 0) {
+        logger.success(`Caveman already detected: ${installed.join(", ")}`);
+      }
+    }
+  } else if (!skipReducers) {
+    tokenReducers = parseTokenReducers(String(options.tokenReducers ?? ""));
   }
 
-  const hasPackageJson = existsSync(join(cwd, "package.json"));
-  let plan: { actions: WriteAction[]; previews: WritePreview[] };
-
-  if (hasPackageJson) {
-    logger.info("Auditing existing project...");
-    plan = await createInitWithAuditPlan(options, cwd);
+  // Step 6: Target selection
+  let target: MansaTargetSelection;
+  if (interactive) {
+    const t = await promptTarget(options.target as MansaTargetSelection | undefined);
+    if (t === null) { logger.info("Setup cancelled."); return; }
+    target = t;
   } else {
-    plan = await createInitPlan(options, cwd);
+    target = (options.target as MansaTargetSelection) ?? "both";
   }
 
-  const results = await writeActions(cwd, plan.actions);
-  printPreviews(results);
-
-  if (scope === "both") {
-    const globalPlan = await createGlobalInitPlan(options);
-    const globalResults = await writeGlobalSetupActions(homedir(), globalPlan.actions);
-    logger.info("Global tool config:");
-    printPreviews(globalResults);
+  // Step 7: Pack selection
+  let packs: MansaPackId[];
+  if (interactive) {
+    const p2 = await promptPacks(parsePacks(String(options.packs ?? "superpowers,hallmark")));
+    if (p2 === null) { logger.info("Setup cancelled."); return; }
+    packs = p2;
+  } else {
+    packs = parsePacks(String(options.packs ?? "superpowers,hallmark"));
   }
 
-  logger.info("Setup complete.");
-}
-
-async function handleDryRun(options: InitOptions, cwd: string): Promise<void> {
-  const scope = options.scope ?? "both";
-
-  logger.title("Mansafara init — dry run");
-  if (scope !== "global") {
-    const plan = await createInitPlan(options, cwd);
-    logger.info("Project files that would be generated:");
-    printPreviews(plan.previews);
-  }
-
-  if (scope === "global" || scope === "both") {
-    const globalPlan = await createGlobalInitPlan(options);
-    logger.info("Global tool config that would be generated:");
-    printPreviews(globalPlan.previews);
-  }
-
-  logger.info("No files were changed (dry run).");
-}
-
-async function handleInteractive(options: InitOptions, cwd: string): Promise<void> {
-  const wizardResult = await runInitWizard(cwd);
-
-  if (!wizardResult) {
-    return; // User cancelled
-  }
-
-  logger.title("Mansafara init");
-  logger.item("Scope", wizardResult.scope);
-  logger.item("Target", wizardResult.target);
-  if (wizardResult.scope !== "global") {
-    logger.item("Project mode", wizardResult.projectMode);
-  }
-  logger.item("Token saving", wizardResult.tokenSaving);
-
-  if (wizardResult.optionalPacks.length > 0) {
-    logger.item("Optional packs", wizardResult.optionalPacks.join(", "));
-  }
-
-  logger.item("Risky policy", wizardResult.riskyPolicy);
-
-  // Merge wizard results into options
-  const mergedOptions: InitOptions = {
-    ...options,
-    scope: wizardResult.scope,
-    target: wizardResult.target
+  // Step 8: Build plan (async = source fetch)
+  const planOptions: BuildPlanOptions = {
+    target,
+    packs,
+    tokenReducers: skipReducers ? [] : tokenReducers,
+    rtkScope,
+    cavemanScope
   };
 
-  // Resolve full pack list from wizard choices
-  const allPacks = resolvePacksFromWizard(wizardResult);
+  let plan;
+  if (interactive) {
+    const spinner = p.spinner();
+    spinner.start("Fetching pack sources and building plan");
+    plan = await createSetupPlanAsync(cwd, planOptions);
+    spinner.stop("Plan ready");
+  } else if (options.dryRun) {
+    plan = createSetupPlan(planOptions);
+  } else {
+    plan = await createSetupPlanAsync(cwd, planOptions);
+  }
 
-  if (wizardResult.scope === "global") {
-    if (allPacks.length > 0) {
-      const installed = await runSourceInstallsForPackNames(allPacks, wizardResult.target, "global", cwd);
-      if (!installed) {
-        p.log.warn("Some upstream installs failed (e.g. missing dependencies like Cargo). Continuing with fallback SKILL.md files...");
-      }
-    }
+  // Step 9: Preview
+  const previews = await previewOperationPlan(cwd, plan);
+  if (options.json) {
+    printJson({ command: "init", dryRun: Boolean(options.dryRun), cwd, previews });
+    if (options.dryRun) return;
+  }
 
-    const actions = createGlobalSetupActions({ target: wizardResult.target });
-    p.log.step(`${actions.length} global config file(s) to generate:`);
-    printPreviews(await previewGlobalSetupActions(homedir(), actions));
-
-    const writeSpinner = p.spinner();
-    writeSpinner.start("Writing global tool config...");
-
-    const results = await writeGlobalSetupActions(homedir(), actions);
-    const written = results.filter((r) => r.written);
-
-    writeSpinner.stop(
-      written.length > 0
-        ? `${pc.green("✓")} Wrote ${written.length} global config file(s)`
-        : "Global config is already up to date"
-    );
-
-    printPreviews(results);
-    p.log.success(pc.green("Global setup complete."));
+  if (options.dryRun) {
+    logger.title("Mansafara init \u2014 DRY RUN");
+    logger.item("Project", cwd);
+    logger.info("No files will be changed. No install commands will be executed.");
+    logger.info("");
+    printPreviews(previews);
     return;
   }
 
-  // 1. Audit (if existing project)
-  if (wizardResult.projectMode === "existing") {
-    const auditSpinner = p.spinner();
-    auditSpinner.start("Auditing project...");
+  // Compact summary (no per-file dump — that comes during apply)
+  logger.info("");
+  logger.item("Project", cwd);
+  const summary = summarizePreviews(previews);
+  logger.step(`Plan: ${summary.create} create, ${summary.update} update, ${summary.skip} skip, ${summary.native} native command(s)`);
+  logger.info("");
 
-    const audit = await detectProject(cwd);
-    const recommendation = recommendProject(audit);
-
-    auditSpinner.stop(`${pc.green("✓")} Audit complete`);
-
-    // Show audit results
-    p.log.info([
-      `${pc.dim("Package manager:")} ${audit.packageManager}`,
-      `${pc.dim("Framework:")}       ${audit.framework}`,
-      `${pc.dim("TypeScript:")}      ${audit.language.typescript}`,
-      `${pc.dim("Database:")}        ${audit.database}`,
-      `${pc.dim("API routes:")}      ${audit.apiRoutes}`
-    ].join("\n"));
-
-    if (recommendation.recommendations.length > 0) {
-      p.log.info(pc.dim("Recommendations:"));
-      for (const rec of recommendation.recommendations) {
-        if (rec.kind === "skip") continue;
-        logger.list(`${rec.kind.padEnd(7)} ${rec.id} — ${rec.reason}`);
-      }
+  // Step 10: Confirmation
+  if (interactive) {
+    const confirm = await p.confirm({ message: "Apply these changes?", initialValue: true });
+    if (p.isCancel(confirm) || !confirm) {
+      logger.info("Setup cancelled. No files changed.");
+      return;
     }
   }
 
-  // 2. Install packs (with individual spinners per pack)
-  if (allPacks.length > 0) {
-    p.log.step(`Installing ${allPacks.length} pack(s)...`);
-    const installed = await runSourceInstallsForPackNames(allPacks, wizardResult.target, "project", cwd);
-    if (!installed) {
-      p.log.warn("Some upstream installs failed (e.g. missing dependencies like Cargo). Continuing with fallback SKILL.md files...");
-    }
-  }
-
-  const generatedActions: WriteAction[] = [...createInitWriteActions(mergedOptions)];
-
-  for (const packName of allPacks) {
-    if (isPackName(packName)) {
-      const pack = resolvePack(packName);
-      const writePolicy = targetToWritePolicy(wizardResult.target);
-      const consentedSteps = resolveConsentedInstallSteps(pack, writePolicy);
-      const hasNpxSkillRoute = consentedSteps.some((step) => step.method === "npx-skill");
-      const packActions = await createPackInstallActions(pack, {
-        target: wizardResult.target,
-        scope: "project",
-        cwd,
-        allowTargetWrites: writePolicy,
-        writeBundledSkillFallback: !hasNpxSkillRoute
-      });
-      generatedActions.push(...packActions);
-    }
-  }
-
-  // 3. Build config with all wizard choices applied
-  const config: AiStackConfig = {
-    ...createDefaultConfig(),
-    targets: wizardResult.target === "both" ? ["opencode", "codex"] : [wizardResult.target],
-    activeTarget: wizardResult.target,
-    scope: wizardResult.scope,
-    projectMode: wizardResult.projectMode === "new" ? "new" : "existing",
-    packs: Object.fromEntries(
-      allPacks
-        .filter(isPackName)
-        .map((name) => [name, { enabled: true, scope: "project", mode: "skill" } satisfies PackConfig])
-    ),
-    adapters: {
-      opencode: {
-        agents: true,
-        commands: true,
-        plugins: wizardResult.riskyPolicy === "auto"
-      },
-      codex: {
-        agents: true,
-        rules: true,
-        hooks: wizardResult.riskyPolicy === "auto",
-        plugins: wizardResult.riskyPolicy === "auto"
-      }
-    }
-  };
-
-  const lockfile = generatedActions.reduce(
-    (current, action) =>
-      upsertManagedFile(current, { path: action.path, pack: inferPackForAction(action.path), scope: "project" }, action.content),
-    createEmptyLockfile()
-  );
-
-  const actions: WriteAction[] = dedupeActions([
-    { path: "ai-stack.config.json", content: serializeConfig(config), description: "Mansafara project config" },
-    { path: "ai-stack.lock.json", content: serializeLockfile(lockfile), description: "Mansafara project lockfile" },
-    ...generatedActions
-  ]);
-
-  // 4. Preview
-  p.log.step(`${actions.length} file(s) to generate:`);
-  printPreviews(await previewWriteActions(cwd, actions));
-
-  // 5. Write
-  const writeSpinner = p.spinner();
-  writeSpinner.start("Writing files...");
-
-  const results = await writeActions(cwd, actions);
-  const written = results.filter((r) => r.written);
-
-  writeSpinner.stop(
-    written.length > 0
-      ? `${pc.green("✓")} Wrote ${written.length} file(s)`
-      : "All files are already up to date"
-  );
-
-  printPreviews(results);
-
-  if (wizardResult.scope === "both") {
-    const globalActions = createGlobalSetupActions({ target: wizardResult.target });
-    p.log.step(`${globalActions.length} global config file(s) to generate:`);
-    const globalPreviews = await previewGlobalSetupActions(homedir(), globalActions);
-    printPreviews(globalPreviews);
-
-    const willOverride = globalPreviews.some((p) => p.action === "update");
-    let proceedGlobal = true;
-
-    if (willOverride && !options.yes) {
-      const ok = await p.confirm({
-        message: "Some global config files already exist and will be overridden. Proceed with global setup?"
-      });
-      proceedGlobal = !p.isCancel(ok) && Boolean(ok);
-    }
-
-    if (proceedGlobal) {
-      const globalResults = await writeGlobalSetupActions(homedir(), globalActions);
-      const writtenGlobal = globalResults.filter((r) => r.written);
-      if (writtenGlobal.length > 0) {
-        p.log.success(`Wrote ${writtenGlobal.length} global file(s).`);
-      }
+  // Legacy migration
+  if (legacy.config || legacy.lock) {
+    if (options.migrateLegacy) {
+      const migrated = await migrateLegacyState(cwd);
+      for (const file of migrated) logger.change("create", file, "legacy backup");
     } else {
-      p.log.info("Skipped writing global config files.");
+      logger.warn("Legacy state skipped; legacy files were not deleted.");
     }
   }
 
-  p.log.success(pc.green("Setup complete."));
-}
-
-/**
- * Resolve the full list of packs to install based on wizard choices.
- * Combines token-saving packs + optional packs.
- */
-function resolvePacksFromWizard(wizard: WizardResult): string[] {
-  const packs: string[] = [];
-
-  // Token saving → caveman and/or rtk
-  if (wizard.tokenSaving === "recommended") {
-    packs.push("caveman", "rtk");
-  } else if (wizard.tokenSaving === "minimal") {
-    packs.push("caveman");
-  }
-  // "custom" → no auto packs, user picks manually
-
-  // Optional packs from multiselect
-  for (const pack of wizard.optionalPacks) {
-    if (!packs.includes(pack)) {
-      packs.push(pack);
-    }
+  // Step 11: Execute with live file-change notifications
+  const runNative = !shouldSkipInstall(options) && (interactive || Boolean(options.yes));
+  if (!runNative && plan.operations.some((op) => op.type === "nativeCommand")) {
+    logger.warn("Native installers skipped. Re-run with --yes or use interactive mode.");
   }
 
-  return packs;
-}
+  logger.info("");
+  logger.step("Applying changes");
+  let nativeSpinner: ReturnType<typeof p.spinner> | null = null;
+  const result = await applyOperationPlan(cwd, plan, {
+    runNativeCommands: runNative,
+    force: Boolean(options.force),
+    verbose: Boolean(options.verbose),
+    onChange: (change) => {
+      logger.change(change.action, change.path, change.description);
+    },
+    onConflict: interactive ? async (path) => promptConflict(path) : undefined,
+    onApproveNative: interactive
+      ? async (cmd, args) => confirmNativeCommand(`${cmd} ${args.join(" ")}`)
+      : undefined,
+    onNativeStart: interactive
+      ? (cmd, args) => {
+          nativeSpinner = p.spinner();
+          nativeSpinner.start(`Running ${cmd} ${args.join(" ")}`);
+        }
+      : (cmd, args) => logger.step(`Running ${cmd} ${args.join(" ")}`),
+    onNativeEnd: interactive
+      ? (cmd, args, outcome) => {
+          nativeSpinner?.stop(`${outcome === "ok" ? "Done" : "Skipped"}: ${cmd} ${args.join(" ")}`);
+          nativeSpinner = null;
+        }
+      : (cmd, args, outcome) => logger.success(`${outcome === "ok" ? "Done" : "Skipped"}: ${cmd} ${args.join(" ")}`),
+    onNativeFailure: interactive
+      ? async (cmd, args, message) => {
+          nativeSpinner?.stop(`Failed: ${cmd} ${args.join(" ")}`);
+          nativeSpinner = null;
+          return promptNativeFailure(`${cmd} ${args.join(" ")}`, message);
+        }
+      : undefined,
+    onProgress: (msg) => logger.info(`  ${symbols.active} ${msg}`)
+  });
 
-async function runSourceInstallsForPackNames(
-  packNames: string[],
-  target: ActiveTarget,
-  scope: "global" | "project",
-  cwd: string
-): Promise<boolean> {
-  const packs = packNames.filter(isPackName).map((packName) => resolvePack(packName));
-  if (packs.length === 0) {
-    return true;
+  // Step 12: Summary
+  logger.info("");
+  logger.success(`Done. ${result.written.length} file(s) written.`);
+  logger.item("Project root", cwd);
+  if (result.nativeCommands.length > 0) {
+    logger.info("Native commands executed:");
+    for (const cmd of result.nativeCommands) logger.list(cmd);
   }
+  if (result.backups.length > 0) {
+    logger.info("Backups created:");
+    for (const b of result.backups) logger.list(b);
+  }
+  logger.info("");
+  logger.info("Next: mansa doctor");
 
-  return runPackSourceInstalls(cwd, packs, targetToWritePolicy(target), scope);
+  if (interactive) p.outro("Setup complete.");
 }
 
-function targetToWritePolicy(target: ActiveTarget): TargetWritePolicy {
-  return {
-    opencode: target === "opencode" || target === "both",
-    codex: target === "codex" || target === "both"
-  };
+function parsePacks(value: string): MansaPackId[] {
+  return value.split(",").map((part) => part.trim()).filter(isMansaPackId);
 }
 
-function printPreviews(previews: Array<{ action: string; path: string }>): void {
+function parseTokenReducers(value: string): TokenReducerId[] {
+  return value.split(",").map((part) => part.trim()).filter((part): part is TokenReducerId => part === "rtk" || part === "caveman");
+}
+
+function printPreviews(previews: Array<{ action: string; path: string; description?: string }>): void {
   for (const preview of previews) {
-    logger.list(`${preview.action.padEnd(9)} ${preview.path}`);
+    const action = preview.action === "native-command" ? "native" : preview.action;
+    const mapped = action === "create" ? "create" : action === "update" ? "update" : action === "delete" ? "delete" : "skip";
+    logger.change(mapped as "create" | "update" | "skip" | "delete", preview.path, preview.description);
   }
 }
 
-function dedupeActions(actions: WriteAction[]): WriteAction[] {
-  const byPath = new Map<string, WriteAction>();
-  for (const action of actions) {
-    byPath.set(action.path, action);
+function summarizePreviews(previews: Array<{ action: string }>): { create: number; update: number; skip: number; native: number } {
+  let create = 0, update = 0, skip = 0, native = 0;
+  for (const preview of previews) {
+    if (preview.action === "create") create += 1;
+    else if (preview.action === "update") update += 1;
+    else if (preview.action === "native-command") native += 1;
+    else skip += 1;
   }
-  return [...byPath.values()].sort((a, b) => a.path.localeCompare(b.path));
-}
-
-function inferPackForAction(path: string): string {
-  if (path === "AGENTS.md") return "target-shared";
-  if (path.startsWith(".codex/")) return "target-codex";
-  if (path.startsWith(".opencode/")) return "target-opencode";
-  if (path.startsWith(".agents/skills/")) {
-    const [, , skillName] = path.split("/");
-    return `skill-${skillName}`;
-  }
-  return "init";
+  return { create, update, skip, native };
 }

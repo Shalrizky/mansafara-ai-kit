@@ -1,0 +1,26 @@
+{
+  "rtk": {
+    "repo": "rtk-ai/rtk",
+    "ref": "develop",
+    "installMode": "cargo-install-git",
+    "requiredProof": ["rtk gain"]
+  },
+  "caveman": {
+    "repo": "JuliusBrussee/caveman",
+    "ref": "main",
+    "installMode": "official-installer-script",
+    "requiredProof": ["node bin/install.js --list"]
+  },
+  "superpowers": {
+    "repo": "obra/superpowers",
+    "ref": "main",
+    "sourcePath": "skills",
+    "installMode": "shared-agents-flat-skills"
+  },
+  "hallmark": {
+    "repo": "nutlope/hallmark",
+    "ref": "main",
+    "sourcePath": "skills/hallmark",
+    "installMode": "shared-agents-ug-skill"
+  }
+}

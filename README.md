@@ -1,59 +1,24 @@
-# Mansafara AI Kit
+# mansa AI Kit
 
-Mansafara AI Kit is a CLI package manager for AI coding-agent setup across OpenCode, Codex, RTK, Caveman, and reusable project skills.
+mansa v1 is a safe setup CLI for OpenCode and Codex projects.
 
-This repository includes the current CLI foundation, project-local setup flow, pack registry, audit/composer logic, and a VitePress docs site with separate user and developer docs.
+It writes project skills to `.agents/skills/`, records generated files in `mansa.lock.json`, stores intent in `mansa.config.json`, and keeps RTK/Caveman as approval-gated upstream integrations.
 
-## Documentation
-
-- User docs: `docs/user/getting-started.md`
-- User command docs: `docs/user/commands/`
-- User pack docs: `docs/user/packs/`
-- Developer docs: `docs/developer/architecture.md`
-- Developer setup: `docs/developer/getting-started.md`
-- Local docs server: `pnpm docs:dev`
-
-## Commands
+## Quickstart
 
 ```bash
-pnpm dev doctor
-pnpm dev init
-pnpm dev init --new --dry-run --preset minimal
-pnpm dev audit --apply
-pnpm dev docs update --dry
-pnpm dev docs check --dry
-pnpm dev sync --dry
-pnpm typecheck
-pnpm test:run
-pnpm build
-pnpm docs:build
+mansa init --target both --packs superpowers,hallmark --dry-run
+mansa init --target both --packs superpowers,hallmark --skip-token-reducer --yes
+mansa doctor
+mansa status
 ```
 
-After building:
+Fresh project setup creates shared skills for both tools. Superpowers skills are flat folders such as `.agents/skills/using-superpowers/SKILL.md`; Hallmark is `.agents/skills/hallmark/SKILL.md`.
 
-```bash
-node dist/cli.js doctor
-```
+## Safety
 
-## Current Scope
+- `--dry-run` writes nothing and runs no installers.
+- `--yes` never overwrites unmanaged conflicts.
+- `remove` deletes only files recorded in `mansa.lock.json`.
+- RTK and Caveman native commands are printed or planned, not silently run.
 
-Included:
-
-- TypeScript CLI package bootstrap.
-- `mansafara doctor`.
-- Interactive `init` and `init --new` project-local setup.
-- Writer, managed blocks, config, and lockfile helpers.
-- Shared, OpenCode, and Codex adapters.
-- Audit engine, hybrid composer, and policy compiler.
-- Pack registry and planned pack modules.
-- Preview-only docs and sync command stubs.
-
-Not included yet:
-
-- Real docs update writes.
-- Real sync writes.
-- Hooks, plugins, MCP config writes, native installers, global writes, app scaffolding, or GitHub Actions.
-
-Template content is currently inline in TypeScript modules. Physical `src/templates/*` files are deferred unless documentation or maintenance work needs them.
-
-See `dev-plan/PLAN-mansafara-final.md` for the full product plan.

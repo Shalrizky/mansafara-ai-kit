@@ -1,89 +1,153 @@
-import { createHash } from "node:crypto";
 import fs from "fs-extra";
-import { resolveInsideRoot } from "./writer.js";
+import { resolveInsideRoot } from "./paths.js";
+import { sha256 } from "./hash.js";
+import type { LockFileEntry, MansaLockfile, Operation, PackLockState } from "./types.js";
 
-export type ManagedFileEntry = {
-  path: string;
-  pack: string;
-  scope: "global" | "project";
-  checksum: string;
-};
+export const LOCK_FILE = "mansa.lock.json";
+export const LEGACY_LOCK_FILE = "ai-stack.lock.json";
 
-export type SourceEntry = {
-  source: string;
-  version: string;
-};
-
-export type AiStackLockfile = {
-  version: 1;
-  managedFiles: ManagedFileEntry[];
-  sources: Record<string, SourceEntry>;
-};
-
-export function createEmptyLockfile(): AiStackLockfile {
+export function createEmptyLockfile(rootDir: string): MansaLockfile {
   return {
     version: 1,
-    managedFiles: [],
-    sources: {}
+    generatedAt: new Date().toISOString(),
+    projectRoot: rootDir,
+    skillRoot: ".agents/skills",
+    targets: {
+      opencode: { enabled: false, files: [] },
+      codex: { enabled: false, files: [] }
+    },
+    packs: {},
+    tokenReducers: {},
+    managedBlocks: []
   };
 }
 
-export async function readProjectLockfile(rootDir: string): Promise<AiStackLockfile> {
-  const lockfilePath = resolveInsideRoot(rootDir, "ai-stack.lock.json");
-  const exists = await fs.pathExists(lockfilePath);
-
-  if (!exists) {
-    return createEmptyLockfile();
+export async function readMansaLockfile(rootDir: string): Promise<MansaLockfile | null> {
+  const lockPath = resolveInsideRoot(rootDir, LOCK_FILE);
+  if (!(await fs.pathExists(lockPath))) {
+    return null;
   }
 
-  return parseLockfile(await fs.readFile(lockfilePath, "utf8"));
+  return JSON.parse(await fs.readFile(lockPath, "utf8")) as MansaLockfile;
 }
 
-export function parseLockfile(content: string): AiStackLockfile {
-  return JSON.parse(content) as AiStackLockfile;
-}
-
-export function checksumContent(content: string): string {
-  return `sha256-${createHash("sha256").update(content).digest("hex")}`;
-}
-
-export function upsertManagedFile(
-  lockfile: AiStackLockfile,
-  entry: Omit<ManagedFileEntry, "checksum">,
-  content: string
-): AiStackLockfile {
-  const checksum = checksumContent(content);
-  const managedFile: ManagedFileEntry = { ...entry, checksum };
-  const managedFiles = lockfile.managedFiles.filter((existing) => existing.path !== entry.path);
-
-  return {
-    ...lockfile,
-    managedFiles: [...managedFiles, managedFile].sort((a, b) => a.path.localeCompare(b.path))
-  };
-}
-
-export function removePackManagedFiles(lockfile: AiStackLockfile, pack: string): AiStackLockfile {
-  return {
-    ...lockfile,
-    managedFiles: lockfile.managedFiles.filter((entry) => entry.pack !== pack)
-  };
-}
-
-export function upsertSource(
-  lockfile: AiStackLockfile,
-  packName: string,
-  source: string,
-  version: string
-): AiStackLockfile {
-  return {
-    ...lockfile,
-    sources: {
-      ...lockfile.sources,
-      [packName]: { source, version }
-    }
-  };
-}
-
-export function serializeLockfile(lockfile: AiStackLockfile): string {
+export function serializeMansaLockfile(lockfile: MansaLockfile): string {
   return `${JSON.stringify(lockfile, null, 2)}\n`;
+}
+
+export function buildLockfile(rootDir: string, operations: Operation[], scopeHints?: { rtkScope?: Array<"global" | "project"> | undefined; cavemanScope?: Array<"global" | "project"> | undefined }): MansaLockfile {
+  const lockfile = createEmptyLockfile(rootDir);
+
+  for (const operation of operations) {
+    if (operation.type === "writeFile") {
+      const entry: LockFileEntry = {
+        path: operation.path,
+        managed: operation.managed,
+        sha256: sha256(operation.content)
+      };
+
+      if (operation.owner.kind === "target") {
+        lockfile.targets[operation.owner.target].enabled = true;
+        lockfile.targets[operation.owner.target].files.push(entry);
+      } else if (operation.owner.kind === "pack") {
+        const existing = lockfile.packs[operation.owner.pack] ?? createPackLock(operation.owner.pack);
+        existing.files.push(entry);
+        if (operation.owner.pack === "superpowers") {
+          existing.skills = unique([
+            ...(existing.skills ?? []),
+            operation.path.split("/")[2] ?? "unknown"
+          ]).filter((skill) => skill !== "hallmark");
+        }
+        lockfile.packs[operation.owner.pack] = existing;
+      }
+    }
+
+    if (operation.type === "patchManagedBlock") {
+      lockfile.managedBlocks.push({
+        path: operation.path,
+        start: operation.start,
+        end: operation.end,
+        sha256: sha256(operation.content)
+      });
+    }
+  }
+
+  const rtkEnabled = operations.some((operation) => hasOwner(operation) && operation.owner.kind === "tokenReducer" && operation.owner.tokenReducer === "rtk");
+  const cavemanEnabled = operations.some((operation) => hasOwner(operation) && operation.owner.kind === "tokenReducer" && operation.owner.tokenReducer === "caveman");
+
+  lockfile.tokenReducers.rtk = {
+    enabled: rtkEnabled,
+    scope: scopeHints?.rtkScope ?? ["project"],
+    proofCommands: ["rtk --version", "rtk gain", "rtk init --show"]
+  };
+  lockfile.tokenReducers.caveman = {
+    enabled: cavemanEnabled,
+    scope: scopeHints?.cavemanScope ?? ["project"],
+    proofCommands: [
+      "node bin/install.js --list",
+      "npx -y github:JuliusBrussee/caveman -- --dry-run --only opencode"
+    ]
+  };
+
+  sortLockfile(lockfile);
+  return lockfile;
+}
+
+export function removePackFromLockfile(lockfile: MansaLockfile, pack: "superpowers" | "hallmark"): MansaLockfile {
+  const next = structuredClone(lockfile);
+  delete next.packs[pack];
+  next.generatedAt = new Date().toISOString();
+  return next;
+}
+
+export function allLockOwnedFiles(lockfile: MansaLockfile): LockFileEntry[] {
+  return [
+    ...lockfile.targets.opencode.files,
+    ...lockfile.targets.codex.files,
+    ...(lockfile.packs.superpowers?.files ?? []),
+    ...(lockfile.packs.hallmark?.files ?? [])
+  ];
+}
+
+function createPackLock(pack: "superpowers" | "hallmark"): PackLockState {
+  return pack === "superpowers"
+    ? {
+        source: {
+          repo: "obra/superpowers",
+          ref: "main",
+          sourcePath: "skills",
+          mode: "shared-agents-flat-skills"
+        },
+        skills: [],
+        files: []
+      }
+    : {
+        source: {
+          repo: "nutlope/hallmark",
+          ref: "main",
+          sourcePath: "skills/hallmark",
+          mode: "shared-agents-ug-skill"
+        },
+        files: []
+      };
+}
+
+function sortLockfile(lockfile: MansaLockfile): void {
+  lockfile.targets.opencode.files.sort(byPath);
+  lockfile.targets.codex.files.sort(byPath);
+  lockfile.packs.superpowers?.files.sort(byPath);
+  lockfile.packs.hallmark?.files.sort(byPath);
+  lockfile.packs.superpowers?.skills?.sort();
+}
+
+function byPath(a: LockFileEntry, b: LockFileEntry): number {
+  return a.path.localeCompare(b.path);
+}
+
+function hasOwner(operation: Operation): operation is Extract<Operation, { owner: unknown }> {
+  return "owner" in operation;
+}
+
+function unique<T>(values: T[]): T[] {
+  return [...new Set(values)];
 }

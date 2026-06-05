@@ -1,99 +1,62 @@
-# OpenCode Guide
+# OpenCode
 
-Mansafara can generate OpenCode project setup in the current repository.
+When OpenCode is a selected target, Mansafara writes the project config and local extension scaffolding.
 
-Mansafara does not replace OpenCode. For upstream OpenCode behavior, use the official docs:
-
-- [OpenCode config](https://opencode.ai/docs/config)
-- [OpenCode commands](https://opencode.ai/docs/commands/)
-- [OpenCode agents CLI](https://opencode.ai/docs/cli/)
-- [OpenCode plugins](https://opencode.ai/docs/plugins/)
-
-## Real Setup
-
-```bash
-mansafara init --new --target opencode --yes
-mansafara target add opencode
-```
-
-Expected OpenCode files include:
-
-- `.opencode/opencode.json`
-- `.opencode/agents/brainstorm.md`
-- `.opencode/agents/engineer.md`
-- `.opencode/agents/designer.md`
-- `.opencode/agents/research-auditor.md`
-- `.opencode/commands/audit.md`
-- `.opencode/commands/plan.md`
-- `.opencode/commands/build.md`
-- `.opencode/commands/design.md`
-- `.opencode/commands/review.md`
-- `.opencode/commands/update-docs.md`
-
-OpenCode plugins are disabled by default.
-
-## Global OpenCode Setup
-
-```bash
-mansafara init --scope global --target opencode --yes
-```
-
-This writes:
+## What gets created
 
 ```txt
-~/.config/opencode/opencode.json
+project/
+├─ opencode.json             # config at project root
+└─ .opencode/
+   ├─ agents/example-agent.md
+   ├─ commands/example-command.md
+   ├─ plugins/example-plugin.ts
+   ├─ tools/example-tool.ts
+   └─ package.json
 ```
 
-It does not create `.opencode/` in the current project. Use this when you want OpenCode defaults available across projects.
+`opencode.json` lives at the **project root**, per the [OpenCode config docs](https://opencode.ai/docs/config/). OpenCode looks for it in the current directory then traverses up to the nearest git root.
 
-OpenCode's official config docs describe global config under `~/.config/opencode/` and project config behavior. See [OpenCode config](https://opencode.ai/docs/config).
+## opencode.json
 
-## Optional Preview
+Minimal generated config:
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugin": []
+}
+```
+
+When Superpowers is selected, the plugin entry is added:
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugin": ["superpowers@git+https://github.com/obra/superpowers.git"]
+}
+```
+
+OpenCode installs git-backed plugins automatically via Bun at startup, then registers all skills.
+
+## Merge behavior
+
+If `opencode.json` already exists, Mansafara **merges** rather than overwrites:
+
+- Your keys are preserved.
+- Existing plugin entries are preserved.
+- New plugin entries are appended only if missing.
+- Invalid JSON triggers a backup-and-fail with an actionable message.
+
+## Skills
+
+OpenCode reads shared project skills from `.agents/skills/`. Mansafara does **not** create `.opencode/skills/` by default — the goal is one shared skill source for both tools.
+
+## Verify
 
 ```bash
-mansafara init --dry-run --target opencode
-mansafara target add opencode --dry-run
-```
-
-## Add OpenCode Setup With Mansafara
-
-For a new project:
-
-```bash
-mansafara init --new --target opencode --yes
-```
-
-For an existing project:
-
-```bash
-mansafara target add opencode
-mansafara add hallmark --scope project
-```
-
-## Add OpenCode Plugins Manually
-
-Mansafara does not generate OpenCode plugins yet. If the user wants plugins, follow the official [OpenCode plugins guide](https://opencode.ai/docs/plugins/).
-
-OpenCode supports project plugins in:
-
-```txt
-.opencode/plugins/
-```
-
-and global plugins in:
-
-```txt
-~/.config/opencode/plugins/
-```
-
-OpenCode can also load npm plugin packages through OpenCode config. Mansafara writes its config under `.opencode/opencode.json`.
-
-## Add OpenCode Commands Manually
-
-Mansafara already generates baseline commands under `.opencode/commands/*`. To add your own commands manually, follow the official [OpenCode commands docs](https://opencode.ai/docs/commands/).
-
-The usual project path is:
-
-```txt
-.opencode/commands/<command>.md
+opencode --version
+node -e "JSON.parse(require('fs').readFileSync('opencode.json','utf8')); console.log('ok')"
+opencode run --print-logs "List available project skills. Do not edit files."
+opencode run --print-logs "Tell me about your superpowers"
 ```

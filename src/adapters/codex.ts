@@ -1,80 +1,32 @@
-import type { AdapterOptions, GeneratedFileAction } from "./shared.js";
+import type { Operation } from "../core/types.js";
 
-const agentNames = ["brainstorm", "engineer", "designer", "research-auditor"] as const;
-
-export function createCodexActions(options: AdapterOptions): GeneratedFileAction[] {
+/**
+ * Codex adapter — generates minimal Codex project scaffold.
+ * PLAN §12.2: config.toml should be minimal, use comments for managed markers.
+ * Upstream Codex does not support custom [mansafara] TOML sections.
+ */
+export function createCodexOperations(): Operation[] {
   return [
-    {
-      target: "codex",
-      path: ".codex/config.toml",
-      content: createCodexConfig(options),
-      description: "Codex config"
-    },
-    ...agentNames.map((name) => ({
-      target: "codex" as const,
-      path: `.codex/agents/${name}.toml`,
-      content: createCodexAgent(name),
-      description: `Codex ${name} agent`
-    })),
-    {
-      target: "codex",
-      path: ".codex/rules/default.rules",
-      content: codexDefaultRules,
-      description: "Conservative Codex rules"
-    },
-    {
-      target: "codex",
-      path: ".codex/plugins/.gitkeep",
-      content: "",
-      description: "Codex plugins directory"
-    }
+    write(".codex/config.toml", [
+      "# Managed by Mansafara AI Kit only where marked.",
+      "",
+      "[features]",
+      "# Enable only if user selected features that require it.",
+      "# multi_agent = true",
+      ""
+    ].join("\n"), "Codex project config"),
+    write(".codex/agents/example-agent.toml", "name = \"example-agent\"\ndescription = \"Use shared Mansafara project skills.\"\n\ninstructions = \"\"\"\nRead AGENTS.md and load relevant skills from .agents/skills.\n\"\"\"\n", "Codex example agent"),
+    write(".codex/plugins/example/.codex-plugin/plugin.json", "{\n  \"name\": \"mansafara-example\",\n  \"version\": \"0.0.0\",\n  \"description\": \"Disabled example plugin scaffold\",\n  \"enabled\": false\n}\n", "Codex disabled plugin example")
   ];
 }
 
-function createCodexConfig(options: AdapterOptions): string {
-  return `# mansafara managed file
-
-[mansafara]
-scope = "${options.scope}"
-target = "${options.target}"
-hooks = false
-plugins = false
-
-# Agents
-${agentNames.map((n) => `agents = ["./agents/${n}.toml"]`).join("\n")}
-`;
-}
-
-function createCodexAgent(name: (typeof agentNames)[number]): string {
-  const descriptions: Record<typeof name, string> = {
-    brainstorm: "Explore options and clarify tradeoffs before implementation.",
-    engineer: "Implement changes with project skills and verification.",
-    designer: "Handle UI and UX quality when frontend work is present.",
-    "research-auditor": "Audit project setup and recommend safe AI configuration."
+function write(path: string, content: string, description: string): Operation {
+  return {
+    type: "writeFile",
+    path,
+    content,
+    owner: { kind: "target", target: "codex" },
+    managed: "file",
+    description
   };
-
-  return `name = "${name}"
-description = "${descriptions[name]}"
-
-instructions = """
-Read AGENTS.md and Mansafara-generated skills before acting.
-Prefer skills and rules over hooks or plugins unless explicitly approved.
-Do not install RTK, Caveman, or other native tools from this agent.
-"""
-`;
 }
-
-const codexDefaultRules = `# mansafara managed file
-
-ask before:
-- installing native tools
-- enabling hooks
-- enabling plugins
-- modifying MCP configuration
-- running network downloads
-
-deny:
-- deleting user-owned files not tracked by Mansafara lockfiles
-- reimplementing RTK rewrite logic
-- reimplementing Caveman logic
-`;

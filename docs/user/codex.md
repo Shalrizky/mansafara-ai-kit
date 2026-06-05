@@ -1,73 +1,53 @@
-# Codex Guide
+# Codex
 
-Mansafara can generate conservative Codex project setup in the current repository.
+When Codex is a selected target, Mansafara writes the project config and optional example scaffolding.
 
-Mansafara does not replace Codex. For upstream Codex behavior, use the official OpenAI/OpenAI-maintained docs:
-
-- [Codex CLI repository](https://github.com/openai/codex)
-- [Codex CLI getting started](https://github.com/openai/codex/blob/main/docs/getting-started.md)
-- [AGENTS.md behavior](https://github.com/openai/codex/blob/main/docs/agents_md.md)
-- [OpenAI Codex help center](https://help.openai.com/en/articles/11096431)
-
-## Real Setup
-
-```bash
-mansafara init --new --target codex --yes
-mansafara target add codex
-```
-
-Expected Codex files include:
-
-- `.codex/config.toml`
-- `.codex/agents/brainstorm.toml`
-- `.codex/agents/engineer.toml`
-- `.codex/agents/designer.toml`
-- `.codex/agents/research-auditor.toml`
-- `.codex/rules/default.rules`
-
-Codex hooks and plugins are disabled by default. The generated default rules ask before native tools, hooks, plugins, MCP config, or network downloads.
-
-## Global Codex Setup
-
-```bash
-mansafara init --scope global --target codex --yes
-```
-
-This writes:
+## What gets created
 
 ```txt
-~/.codex/config.toml
-~/.codex/rules/default.rules
+project/
+└─ .codex/
+   ├─ config.toml
+   ├─ agents/
+   │  └─ example-agent.toml
+   └─ plugins/
+      └─ example/
+         └─ .codex-plugin/
+            └─ plugin.json
 ```
 
-It does not create `.codex/` in the current project. Use this when you want conservative Codex defaults available across projects.
+## .codex/config.toml
 
-## Optional Preview
+Minimal generated config:
+
+```toml
+# Managed by Mansafara AI Kit only where marked.
+
+[features]
+# Enable only if user selected features that require it.
+# multi_agent = true
+```
+
+Mansafara preserves existing config and only patches its managed section. Unknown Codex keys are not added unless the official docs verify them.
+
+## Merge behavior
+
+If `.codex/config.toml` already exists and is unmanaged, Mansafara prompts before touching it:
+
+- Keep existing and add a managed section
+- Skip
+- Backup and replace (requires confirmation or `--force`)
+
+## Skills
+
+Codex reads repository skills from `.agents/skills/`. Mansafara does **not** create `.codex/skills/` by default.
+
+The example plugin is disabled scaffolding only — it demonstrates structure and is not relied on at runtime.
+
+## Verify
 
 ```bash
-mansafara init --dry-run --target codex
-mansafara target add codex --dry-run
+codex --version
+codex doctor
+codex exec --cd . "Confirm whether using-superpowers and hallmark are visible as project skills. Do not edit files."
 ```
-
-## Add Codex Setup With Mansafara
-
-For a new project:
-
-```bash
-mansafara init --new --target codex --yes
-```
-
-For an existing project:
-
-```bash
-mansafara target add codex
-mansafara add understand-anything --scope project
-```
-
-## Codex Plugins
-
-Mansafara does not generate Codex plugins yet. Codex plugin behavior belongs to Codex itself, not Mansafara.
-
-If a user wants to add or enable Codex plugins, follow current official Codex documentation from OpenAI/OpenAI-maintained sources. Start with the [Codex CLI repository](https://github.com/openai/codex) and the linked Codex documentation there.
-
-Mansafara intentionally keeps Codex plugin generation disabled because plugins can introduce external capabilities, MCP dependencies, marketplace state, or executable behavior.

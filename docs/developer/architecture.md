@@ -1,59 +1,88 @@
 # Architecture
 
-Mansafara is a TypeScript CLI for safe AI coding-agent setup. The runtime entrypoint is `src/cli.ts`, which registers command groups from `src/commands/*`.
+Mansafara v1 is a safe, transactional setup CLI built around an `OperationPlan` pipeline.
 
-## Command Flow
+## Pipeline
+
+Every write command follows this sequence:
 
 ```txt
-CLI command
-  -> command plan builder
-  -> config, audit, registry, or adapter helpers
-  -> write actions
-  -> preview or writer
-  -> lockfile when writes are managed
+parse args → detect project → scan environment → load existing config/lock
+→ build desired state → detect conflicts → resolve (prompts or defaults)
+→ build change plan → preview → confirm → execute → validate → summary
 ```
 
-Most commands expose a plan builder for tests. The CLI action should be a thin wrapper that prints the plan or calls the writer.
+No file is written before confirmation.
 
-## Config And Lockfile
+## Source layout
 
-`ai-stack.config.json` stores project choices:
+```txt
+src/
+├─ cli.ts                    # entry point, command registration
+├─ commands/                 # one file per command
+│  ├─ init.ts
+│  ├─ add.ts
+│  ├─ remove.ts
+│  ├─ doctor.ts
+│  ├─ status.ts
+│  ├─ list.ts
+│  ├─ rtk.ts
+│  └─ caveman.ts
+├─ core/                     # shared primitives
+│  ├─ cli-options.ts         # common flag types
+│  ├─ config.ts              # mansa.config.json read/write
+│  ├─ detect.ts              # environment + existing-setup scan
+│  ├─ hash.ts                # sha256
+│  ├─ lockfile.ts            # mansa.lock.json read/write/build
+│  ├─ managed-block.ts       # AGENTS.md block updater
+│  ├─ native.ts              # native command executor (cargo, npx)
+│  ├─ operations.ts          # transaction: preview/apply/rollback
+│  ├─ paths.ts               # resolve + path-traversal guard
+│  ├─ planner.ts             # sync + async plan builders
+│  ├─ prompts.ts             # interactive prompts (@clack/prompts)
+│  ├─ reducer-detect.ts      # RTK + Caveman detection matrix
+│  ├─ source-fetch.ts        # git clone cache for upstream repos
+│  ├─ source-lock.ts         # reads src/source-lock.json
+│  └─ types.ts               # shared TypeScript types
+├─ adapters/                 # target-specific file generators
+│  ├─ codex.ts
+│  ├─ opencode.ts
+│  └─ shared.ts              # AGENTS.md managed block
+├─ packs/                    # pack-specific logic
+│  ├─ index.ts
+│  ├─ rtk.ts
+│  ├─ caveman.ts
+│  ├─ superpowers.ts
+│  └─ hallmark.ts
+├─ utils/
+│  └─ logger.ts              # colored output + banner
+└─ source-lock.json          # pinned upstream repo refs
+```
 
-- targets
-- active target
-- scope
-- project mode
-- profile
-- packs
-- docs targets
-- adapter flags
+## Key concepts
 
-`ai-stack.lock.json` stores managed file entries and checksums. Any project-local generated file should be represented in the lockfile when a command writes it.
+### OperationPlan
 
-## Writer And Managed Blocks
+A plan contains a `MansaConfig` + an array of `Operation[]`. Operations are:
+- `writeFile` — create or overwrite a managed file
+- `patchManagedBlock` — update only the Mansafara block inside an existing file
+- `deleteFile` — remove a lockfile-owned file (checksum verified)
+- `nativeCommand` — run an external installer (requires approval)
 
-`core/writer.ts` is the project-local write boundary. It resolves paths through `resolveInsideRoot`, previews create/update/unchanged actions, and writes only through explicit write paths.
+### Transaction
 
-`core/managed-block.ts` creates Mansafara-owned sections for files such as `AGENTS.md`, so future updates can target only managed content.
+`applyOperationPlan` runs in two phases:
+1. **Phase 1**: Native commands (installers) run first with approval gates
+2. **Phase 2**: File writes with rollback on failure
 
-## Adapters
+If any write fails, all previously written files in the current transaction are restored from their backup.
 
-Adapters generate target-specific write actions:
+### Deduplication
 
-- Shared adapter: `AGENTS.md` managed content and shared skills.
-- OpenCode adapter: `.opencode/opencode.json`, agents, and commands.
-- Codex adapter: `.codex/config.toml`, agents, and conservative rules.
+Operations are deduped by path. The last operation for a given path wins. This means pack-specific writes (e.g., Superpowers adding to `opencode.json`) take precedence over generic adapter writes.
 
-Adapters do not enable hooks, plugins, installers, MCP config, or network actions.
+### Conflict resolution
 
-## Audit And Composer
-
-The audit engine detects project signals and creates recommendations. The hybrid composer combines:
-
-- audit recommendations
-- enabled project packs
-- active target adapters
-- generated skills
-- lockfile previews
-
-`audit --apply` is preview-only even though it builds a real composition plan.
+- **Managed file** (in lockfile): auto-update allowed
+- **Unmanaged file** (not in lockfile): prompt skip/backup-replace/cancel
+- **opencode.json**: always merged (preserves user keys, appends plugins)

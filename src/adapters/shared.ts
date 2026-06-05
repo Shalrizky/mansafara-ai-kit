@@ -1,70 +1,70 @@
-import { createManagedBlock } from "../core/managed-block.js";
-import type { WriteAction } from "../core/writer.js";
+import type { MansaPackId, MansaTarget, Operation, TokenReducerId } from "../core/types.js";
 
-export type AdapterTarget = "shared" | "opencode" | "codex";
-export type AdapterScope = "global" | "project" | "both";
+/**
+ * Shared adapter — generates AGENTS.md managed block.
+ * PLAN §13.1: Block must list targets, skill root, installed packs, and rules.
+ * Content is dynamic based on selected options.
+ */
 
-export type AdapterOptions = {
-  scope: AdapterScope;
-  target: Exclude<AdapterTarget, "shared"> | "both";
+export type SharedOperationOptions = {
+  targets: MansaTarget[];
+  packs: MansaPackId[];
+  tokenReducers: TokenReducerId[];
 };
 
-export type GeneratedFileAction = WriteAction & {
-  target: AdapterTarget;
-};
-
-export function createSharedActions(options: AdapterOptions): GeneratedFileAction[] {
+export function createSharedOperations(options: SharedOperationOptions = {
+  targets: ["opencode", "codex"],
+  packs: ["superpowers", "hallmark"],
+  tokenReducers: []
+}): Operation[] {
   return [
     {
-      target: "shared",
+      type: "patchManagedBlock",
       path: "AGENTS.md",
-      content: createManagedBlock("project-base", createAgentsManagedBody(options), "markdown"),
-      description: "Shared Mansafara project instructions"
-    },
-    {
-      target: "shared",
-      path: ".agents/skills/code-review/SKILL.md",
-      content: codeReviewSkill,
-      description: "Shared code review workflow skill"
-    },
-    {
-      target: "shared",
-      path: ".agents/skills/update-docs/SKILL.md",
-      content: updateDocsSkill,
-      description: "Shared documentation update workflow skill"
+      start: "<!-- mansafara:start project-base -->",
+      end: "<!-- mansafara:end project-base -->",
+      content: buildAgentsMdBlock(options),
+      owner: { kind: "state" },
+      description: "Shared Mansafara AGENTS.md block"
     }
   ];
 }
 
-function createAgentsManagedBody(options: AdapterOptions): string {
-  return [
+function buildAgentsMdBlock(options: SharedOperationOptions): string {
+  const lines: string[] = [
     "# Mansafara Project Setup",
     "",
-    `Scope: ${options.scope}`,
-    `Target: ${options.target}`,
-    "",
-    "Use the generated skills and target-specific agents as lightweight workflow helpers.",
-    "Keep setup safe by default: do not enable hooks, plugins, installers, or network actions without explicit approval.",
-    "Prefer native upstream behavior for RTK and Caveman; do not reimplement their engines."
-  ].join("\n");
+    "Scope: project",
+  ];
+
+  if (options.targets.length > 0) {
+    lines.push(`Target: ${options.targets.join(", ")}`);
+  }
+
+  lines.push("");
+  lines.push("Use the generated skills and target-specific agents as lightweight workflow helpers.");
+  lines.push("Keep setup safe by default: do not enable hooks, plugins, installers, or network actions without explicit approval.");
+  lines.push("Prefer native upstream behavior for RTK and Caveman; do not reimplement their engines.");
+
+  if (options.packs.length > 0) {
+    lines.push("");
+    lines.push("Installed packs:");
+    for (const pack of options.packs) {
+      lines.push(`- ${pack}`);
+    }
+  }
+
+  if (options.tokenReducers.length > 0) {
+    lines.push("");
+    lines.push("Token reducers:");
+    for (const reducer of options.tokenReducers) {
+      lines.push(`- ${reducer}`);
+    }
+  }
+
+  lines.push("");
+  lines.push("Shared skill root: `.agents/skills/`");
+  lines.push("Do not duplicate pack skills into `.opencode/skills/` or `.codex/skills/` unless explicitly requested.");
+
+  return lines.join("\n");
 }
-
-const codeReviewSkill = `# Code Review
-
-Use this skill when reviewing source changes.
-
-- Prioritize bugs, regressions, security risks, and missing tests.
-- Reference exact files and lines when possible.
-- Keep summaries short and put findings first.
-- Respect project conventions before suggesting new abstractions.
-`;
-
-const updateDocsSkill = `# Update Docs
-
-Use this skill when code, commands, generated setup, or project structure changes.
-
-- Inspect README, AGENTS.md, docs, and relevant package metadata.
-- Update only stale or incomplete documentation.
-- Keep generated AI setup docs aligned with Mansafara config and lockfile behavior.
-- Do not invent features that are not implemented yet.
-`;

@@ -1,86 +1,44 @@
-import type { AdapterOptions, GeneratedFileAction } from "./shared.js";
+import type { Operation } from "../core/types.js";
 
-const agentNames = ["brainstorm", "engineer", "designer", "research-auditor"] as const;
-const commandNames = ["audit", "plan", "build", "design", "review", "update-docs"] as const;
+/**
+ * Build the opencode.json content with optional plugin entries.
+ * PLAN §11.2: minimal opencode.json = { "$schema", "plugin" }.
+ * OpenCode auto-discovers .agents/skills/ as a compatibility fallback (upstream docs),
+ * so no explicit skills.paths config is needed.
+ */
+export function buildOpenCodeJsonContent(plugins: string[] = []): string {
+  const config: Record<string, unknown> = {
+    "$schema": "https://opencode.ai/config.json",
+    "plugin": plugins
+  };
+  return `${JSON.stringify(config, null, 2)}\n`;
+}
 
-export function createOpenCodeActions(options: AdapterOptions): GeneratedFileAction[] {
+export function createOpenCodeOperations(plugins: string[] = []): Operation[] {
   return [
+    write(".opencode/agents/example-agent.md", "# Example Agent\n\nUse project skills from `.agents/skills/` when relevant.\n", "OpenCode example agent"),
+    write(".opencode/commands/example-command.md", "# /example-command\n\nRun a small project-aware workflow using AGENTS.md and shared skills.\n", "OpenCode example command"),
+    write(".opencode/plugins/example-plugin.ts", "export const ExamplePlugin = async () => ({ name: \"mansafara-example\" });\n", "OpenCode example plugin"),
+    write(".opencode/tools/example-tool.ts", "export const exampleTool = { description: \"Mansafara example local tool\" };\n", "OpenCode example tool"),
+    write(".opencode/package.json", "{\n  \"name\": \"mansafara-opencode-local\",\n  \"private\": true,\n  \"type\": \"module\"\n}\n", "OpenCode local package"),
     {
-      target: "opencode",
-      path: ".opencode/opencode.json",
-      content: createOpenCodeConfig(options),
-      description: "OpenCode config"
-    },
-    ...agentNames.map((name) => ({
-      target: "opencode" as const,
-      path: `.opencode/agents/${name}.md`,
-      content: createOpenCodeAgent(name),
-      description: `OpenCode ${name} agent`
-    })),
-    ...commandNames.map((name) => ({
-      target: "opencode" as const,
-      path: `.opencode/commands/${name}.md`,
-      content: createOpenCodeCommand(name),
-      description: `OpenCode /${name} command`
-    })),
-    {
-      target: "opencode",
-      path: ".opencode/plugins/.gitkeep",
-      content: "",
-      description: "OpenCode plugins directory"
-    },
-    {
-      target: "opencode",
-      path: ".opencode/package.json",
-      content: "{\n  \"name\": \"opencode-plugins\",\n  \"version\": \"1.0.0\",\n  \"private\": true\n}\n",
-      description: "OpenCode plugins package.json"
+      type: "writeFile",
+      path: "opencode.json",
+      content: buildOpenCodeJsonContent(plugins),
+      owner: { kind: "target", target: "opencode" },
+      managed: "file",
+      description: "OpenCode project config"
     }
   ];
 }
 
-function createOpenCodeConfig(options: AdapterOptions): string {
-  return `{
-  "$schema": "https://opencode.ai/config.json",
-  "plugin": [],
-  "agent": [
-    ${agentNames.map((n) => `"./.opencode/agents/${n}.md"`).join(",\n    ")}
-  ],
-  "skills": {
-    "paths": ["./.agents/skills"]
-  }
-}
-`;
-}
-
-function createOpenCodeAgent(name: (typeof agentNames)[number]): string {
-  const descriptions: Record<typeof name, string> = {
-    brainstorm: "Explore options, clarify tradeoffs, and route work before implementation.",
-    engineer: "Implement features, follow project skills, and run checks.",
-    designer: "Handle UI and UX quality when frontend work is present.",
-    "research-auditor": "Inspect project setup and recommend safe AI configuration."
+function write(path: string, content: string, description: string): Operation {
+  return {
+    type: "writeFile",
+    path,
+    content,
+    owner: { kind: "target", target: "opencode" },
+    managed: "file",
+    description
   };
-
-  return `# ${titleCase(name)}
-
-${descriptions[name]}
-
-- Read AGENTS.md and Mansafara-generated skills before acting.
-- Prefer skills and commands over hooks or plugins unless explicitly approved.
-- Do not install RTK, Caveman, or other native tools from this agent.
-`;
-}
-
-function createOpenCodeCommand(name: (typeof commandNames)[number]): string {
-  return `# /${name}
-
-Execute the ${name} command using available tools and Mansafara methodology.
-`;
-}
-
-
-function titleCase(value: string): string {
-  return value
-    .split("-")
-    .map((part) => `${part.charAt(0).toUpperCase()}${part.slice(1)}`)
-    .join(" ");
 }
