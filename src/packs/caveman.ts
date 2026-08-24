@@ -1,5 +1,8 @@
 import type { Operation } from "../core/types.js";
 import type { MansaTarget } from "../core/types.js";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import fs from "fs-extra";
 
 export type CavemanScopeOptions = {
   scope?: Array<"global" | "project">;
@@ -15,7 +18,9 @@ export type CavemanScopeOptions = {
  * On Windows: irm .../install.ps1 | iex
  * On macOS/Linux: curl .../install.sh | bash
  *
- * Mansafara runs the upstream installer directly.
+ * Windows workaround: Caveman installer writes to %APPDATA%\opencode\ but
+ * OpenCode may read from ~/.config/opencode/. After install, we move files
+ * to the correct location.
  */
 export function createCavemanOperations(
   _targets: MansaTarget[] = ["opencode", "codex"],
@@ -46,9 +51,6 @@ export function createCavemanOperations(
             "-ExecutionPolicy",
             "Bypass",
             "-Command",
-            // Download to a temp file then run as a script file. Running via
-            // `iex` fails because install.ps1 uses a $Args variable that
-            // conflicts with PowerShell's automatic $args.
             "$tmp=[IO.Path]::GetTempFileName()+'.ps1'; Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/JuliusBrussee/caveman/main/install.ps1' -OutFile $tmp -UseBasicParsing; & $tmp; Remove-Item $tmp -Force"
           ]
         : ["-c", "curl -fsSL https://raw.githubusercontent.com/JuliusBrussee/caveman/main/install.sh | bash"],
@@ -58,4 +60,46 @@ export function createCavemanOperations(
   ];
 
   return operations;
+}
+
+/**
+ * Windows post-install fix: Caveman installer writes to %APPDATA%\opencode\
+ * but OpenCode reads from ~/.config/opencode/. Move files to the correct place.
+ */
+export async function fixCavemanWindowsPath(): Promise<string[]> {
+  if (process.platform !== "win32") return [];
+  const home = homedir();
+  const appdata = process.env.APPDATA ?? join(home, "AppData", "Roaming");
+  const wrongBase = join(appdata, "opencode");
+  const correctBase = join(home, ".config", "opencode");
+  const moved: string[] = [];
+
+  // Move plugin
+  const wrongPlugin = join(wrongBase, "plugins", "caveman");
+  const correctPlugin = join(correctBase, "plugins", "caveman");
+  if (await fs.pathExists(wrongPlugin)) {
+    await fs.ensureDir(join(correctBase, "plugins"));
+    await fs.remove(correctPlugin);
+    await fs.move(wrongPlugin, correctPlugin);
+    moved.push("plugins/caveman");
+  }
+
+  // Move commands
+  const wrongCommands = join(wrongBase, "commands");
+  const correctCommands = join(correctBase, "commands");
+  if (await fs.pathExists(wrongCommands)) {
+    await fs.ensureDir(correctCommands);
+    const files = await fs.readdir(wrongCommands);
+    for (const file of files) {
+      if (file.startsWith("caveman")) {
+        const from = join(wrongCommands, file);
+        const to = join(correctCommands, file);
+        await fs.remove(to);
+        await fs.move(from, to);
+        moved.push(`commands/${file}`);
+      }
+    }
+  }
+
+  return moved;
 }

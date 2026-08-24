@@ -8,6 +8,7 @@ import { detectRtkState, detectCavemanState } from "../core/reducer-detect.js";
 import type { MansaPackId, MansaTargetSelection, TokenReducerId } from "../core/types.js";
 import { isMansaPackId } from "../packs/index.js";
 import { logger, symbols, printBanner } from "../utils/logger.js";
+import { fixCavemanWindowsPath } from "../packs/caveman.js";
 import { printJson, resolveCommandCwd, shouldSkipInstall, type CommonWriteOptions } from "../core/cli-options.js";
 import {
   confirmNativeCommand,
@@ -274,11 +275,23 @@ async function runInit(options: Record<string, string | boolean>): Promise<void>
         }
       : (cmd, args) => logger.step(`Running ${cmd} ${args.join(" ")}`),
     onNativeEnd: interactive
-      ? (cmd, args, outcome) => {
+      ? async (cmd, args, outcome) => {
           nativeSpinner?.stop(`${outcome === "ok" ? "Done" : "Skipped"}: ${cmd} ${args.join(" ")}`);
           nativeSpinner = null;
+          // Windows post-install: move caveman from %APPDATA% to ~/.config/opencode/
+          if (outcome === "ok" && args.some((a) => a.includes("caveman"))) {
+            const moved = await fixCavemanWindowsPath();
+            if (moved.length > 0) {
+              logger.success(`Caveman files moved to ~/.config/opencode/ (${moved.length} items)`);
+            }
+          }
         }
-      : (cmd, args, outcome) => logger.success(`${outcome === "ok" ? "Done" : "Skipped"}: ${cmd} ${args.join(" ")}`),
+      : async (cmd, args, outcome) => {
+          logger.success(`${outcome === "ok" ? "Done" : "Skipped"}: ${cmd} ${args.join(" ")}`);
+          if (outcome === "ok" && args.some((a) => a.includes("caveman"))) {
+            await fixCavemanWindowsPath();
+          }
+        },
     onNativeFailure: interactive
       ? async (cmd, args, message) => {
           nativeSpinner?.stop(`Failed: ${cmd} ${args.join(" ")}`);
